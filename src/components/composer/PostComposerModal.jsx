@@ -456,29 +456,48 @@ export default function PostComposerModal({
   const connectedPlatforms = PLATFORMS.filter((p) => connectedPlatformKeys.has(p.key));
   const unconnectedPlatforms = PLATFORMS.filter((p) => !connectedPlatformKeys.has(p.key));
 
+  // So "Cancel" (and closing the composer) stops waiting for the sign-in window.
+  const connectWait = useRef(null);
+  const [connectLink, setConnectLink] = useState("");
+  const stopConnecting = () => {
+    connectWait.current?.abort();
+    connectWait.current = null;
+    setConnectLink("");
+    setIsConnecting(false);
+  };
+  useEffect(() => () => connectWait.current?.abort(), []);
+
   const handleInitiateConnect = (plat) => {
+    stopConnecting();
     setConnectingPlatform(plat);
     setAccountNameInput("");
     setConnectError("");
   };
 
   const handleConfirmConnect = async () => {
-    if (!connectingPlatform) return;
+    if (!connectingPlatform || connectWait.current) return;
+    const controller = new AbortController();
+    connectWait.current = controller;
     setIsConnecting(true);
     setConnectError("");
 
     try {
-      const result = await openConnect(connectingPlatform.key);
-      if (result === "connected") {
+      // A blocked window must not move this tab: the post being written would be lost.
+      const result = await openConnect(connectingPlatform.key, controller.signal, (url) => setConnectLink(url));
+      if (!result || controller.signal.aborted) return;
+      if (result === "connected" || result === "partial") {
         setConnectingPlatform(null);
         fetchAccounts();
-      } else {
-        setConnectError(CONNECT_MESSAGES[result] || CONNECT_MESSAGES.failed);
       }
+      if (result !== "connected") setConnectError(CONNECT_MESSAGES[result] || CONNECT_MESSAGES.failed);
     } catch (err) {
-      setConnectError(err.message || "Failed to connect to platform.");
+      setConnectError(err.message || CONNECT_MESSAGES.failed);
     } finally {
-      setIsConnecting(false);
+      if (connectWait.current === controller) {
+        connectWait.current = null;
+        setConnectLink("");
+        setIsConnecting(false);
+      }
     }
   };
 
@@ -1290,6 +1309,7 @@ export default function PostComposerModal({
           className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
           onClick={(e) => {
             e.stopPropagation();
+            stopConnecting();
             setAddChannelModalOpen(false);
             setConnectingPlatform(null);
             setConnectError("");
@@ -1315,6 +1335,7 @@ export default function PostComposerModal({
               <button
                 type="button"
                 onClick={() => {
+                  stopConnecting();
                   setAddChannelModalOpen(false);
                   setConnectingPlatform(null);
                   setConnectError("");
@@ -1349,8 +1370,13 @@ export default function PostComposerModal({
                         Connect {connectingPlatform.name}
                       </h4>
                       <p className="text-[11px] text-zinc-400">
-                        You will be redirected to authorize access.
+                        A sign-in window opens. Come back here when you are done.
                       </p>
+                      {connectLink && (
+                        <a href={connectLink} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[11px] font-semibold text-blue-400 underline">
+                          Window not showing? Open the sign-in page
+                        </a>
+                      )}
                     </div>
                   </div>
 
@@ -1373,11 +1399,13 @@ export default function PostComposerModal({
                   <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800/80">
                     <button
                       type="button"
-                      onClick={() => setConnectingPlatform(null)}
-                      disabled={isConnecting}
+                      onClick={() => {
+                        stopConnecting();
+                        if (!isConnecting) setConnectingPlatform(null);
+                      }}
                       className="px-3.5 py-1.5 rounded-md border border-zinc-800 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 text-xs font-semibold transition-colors cursor-pointer"
                     >
-                      Back
+                      {isConnecting ? "Cancel" : "Back"}
                     </button>
                     <button
                       type="button"

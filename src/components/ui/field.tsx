@@ -6,7 +6,7 @@ import { CircleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const control =
-  "w-full min-h-10 rounded-lg border border-foreground/20 bg-card px-3 text-sm text-foreground placeholder:text-muted-ink aria-invalid:border-destructive";
+  "w-full min-h-10 rounded-lg border border-foreground/20 bg-card px-3 text-sm text-foreground placeholder:text-muted-ink transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 aria-invalid:border-destructive aria-invalid:ring-destructive/20";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cn(control, className)} {...props} />;

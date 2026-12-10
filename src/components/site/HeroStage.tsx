@@ -44,8 +44,8 @@ export default function HeroStage() {
           <h1 className="sg-hero-title text-white">Your social presence, <em className="accent sg-prism">planned in one sitting</em></h1>
           <p className="sg-hero-lead text-white/75">Write once, shape it for every channel and see the whole week at a glance. SocialGem keeps small teams consistent without living inside five apps.</p>
           <div className="sg-hero-cta flex flex-wrap justify-center gap-3">
-            <Button asChild size="lg" className="shimmer bg-white text-navy hover:bg-[#ece6ff]"><Link href="/signup">Start free <ArrowRight /></Link></Button>
-            <Button asChild size="lg" variant="outline" className="border-white/25 bg-white/8 text-white hover:border-white/60"><a href="#calendar">See how it works</a></Button>
+            <Button asChild className="shimmer bg-white text-navy hover:bg-[#ece6ff]"><Link href="/signup">Free 7 days <ArrowRight /></Link></Button>
+            <Button asChild variant="outline" className="border-white/25 bg-white/8 text-white hover:border-white/60"><a href="#calendar">See how it works</a></Button>
           </div>
           <ul className="sg-hero-points flex flex-wrap justify-center text-white/75">
             {["No card needed", "Ready in minutes", "India time by default"].map((t) => <li key={t} className="flex items-center gap-2"><Check aria-hidden className="text-[#22d3ee]" />{t}</li>)}

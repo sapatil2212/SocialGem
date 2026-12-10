@@ -9,6 +9,6 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const user = await currentUser();
   if (!user) redirect("/login?next=/onboarding");
   const adding = (await searchParams).new === "1";
-  if (!adding && (await listWorkspaces(user.id)).length) redirect("/app");
+  if (!adding && (await listWorkspaces(user.id)).length) redirect("/overview");
   return <Wizard userKey={`${user.id}${adding ? "-new" : ""}`} />;
 }

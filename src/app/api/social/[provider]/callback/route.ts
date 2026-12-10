@@ -15,8 +15,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ prov
   const state = query.get("state") || "";
   let result = "expired";
   if (user && state) {
+    const refusal = query.get("error");
+    // "access_denied" (X, Pinterest) and "user_cancelled_…" (LinkedIn) mean the person said no.
+    const broken = Boolean(refusal) && !/denied|cancel/i.test(refusal!);
+    if (broken) console.error("[connect]", provider, refusal!.slice(0, 80));
     try {
-      result = (await finishDirectConnect(provider, user.id, state, query.get("error") ? null : query.get("code"))).result;
+      result = (await finishDirectConnect(provider, user.id, state, refusal ? null : query.get("code"), broken)).result;
     } catch (error) {
       console.error("[connect]", provider, (error as Error).name, (error as Error).message);
       result = "failed";

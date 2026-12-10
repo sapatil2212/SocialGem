@@ -1,7 +1,14 @@
 "use client";
 
+/**
+ * CustomSelect — a design-system–aligned dropdown.
+ * Matches the height, border, radius and colour tokens used by every other
+ * form control (Input, NativeSelect, Button) so mixed layouts stay identical.
+ */
+
 import { useState, useRef, useEffect } from "react";
-import { FiChevronDown, FiCheck } from "react-icons/fi";
+import { Check, ChevronDown } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export default function CustomSelect({
   value,
@@ -9,58 +16,63 @@ export default function CustomSelect({
   options = [],
   placeholder = "Select an option",
   className = "",
-  buttonClassName = "",
-  menuClassName = "",
-  size = "md",
+  size = "md",          // "md" (default) | "sm"
   disabled = false,
   icon: Icon = null,
+  label = "",           // accessible label when there is no visible <label>
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [openUpward, setOpenUpward] = useState(false);
   const containerRef = useRef(null);
+  const listRef = useRef(null);
 
-  // Auto detect if dropdown should open upward when near bottom of viewport
+  // ---- Flip up when near the bottom of the viewport ----
   useEffect(() => {
-    if (isOpen && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      if (spaceBelow < 220 && rect.top > 220) {
-        setOpenUpward(true);
-      } else {
-        setOpenUpward(false);
-      }
-    }
+    if (!isOpen || !containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    setOpenUpward(spaceBelow < 220 && rect.top > 220);
   }, [isOpen]);
 
-  // Close on outside click
+  // ---- Close on outside click / touch ----
   useEffect(() => {
-    function handleClickOutside(e) {
+    if (!isOpen) return;
+    const handler = (e) => {
       if (containerRef.current && !containerRef.current.contains(e.target)) {
         setIsOpen(false);
       }
-    }
-    if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-      document.addEventListener("touchstart", handleClickOutside);
-    }
+    };
+    document.addEventListener("mousedown", handler);
+    document.addEventListener("touchstart", handler);
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("touchstart", handleClickOutside);
+      document.removeEventListener("mousedown", handler);
+      document.removeEventListener("touchstart", handler);
     };
   }, [isOpen]);
 
-  // Close on escape key
+  // ---- Close on Escape, navigate with arrow keys ----
   useEffect(() => {
-    function handleKeyDown(e) {
-      if (e.key === "Escape" && isOpen) {
-        setIsOpen(false);
+    if (!isOpen) return;
+    const handler = (e) => {
+      if (e.key === "Escape") { setIsOpen(false); return; }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const items = listRef.current?.querySelectorAll("[role='option']");
+        if (!items?.length) return;
+        const arr = Array.from(items);
+        const current = document.activeElement;
+        const idx = arr.indexOf(current);
+        const next = e.key === "ArrowDown"
+          ? (idx === -1 ? 0 : Math.min(idx + 1, arr.length - 1))
+          : Math.max(0, idx === -1 ? arr.length - 1 : idx - 1);
+        arr[next]?.focus();
       }
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
+    };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
   }, [isOpen]);
 
-  // Normalize options: can be array of strings or { value, label, color, icon, badge }
+  // Normalise options: strings, numbers or { value, label, color, icon, badge }
   const normalizedOptions = options.map((opt) => {
     if (typeof opt === "string" || typeof opt === "number") {
       return { value: String(opt), label: String(opt) };
@@ -75,7 +87,7 @@ export default function CustomSelect({
   });
 
   const selectedOption = normalizedOptions.find(
-    (opt) => String(opt.value).toLowerCase() === String(value).toLowerCase()
+    (opt) => String(opt.value).toLowerCase() === String(value ?? "").toLowerCase()
   );
 
   const isSmall = size === "sm";
@@ -83,92 +95,115 @@ export default function CustomSelect({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full ${isOpen ? "z-50" : "z-10"} ${className}`}
+      className={cn("relative w-full", isOpen ? "z-50" : "z-10", className)}
     >
-      {/* Trigger Button */}
+      {/* ---- Trigger ---- */}
       <button
         type="button"
         disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        aria-label={label || undefined}
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`w-full flex items-center justify-between gap-2 rounded-md transition-all cursor-pointer text-left select-none border shadow-2xs ${
-          isSmall ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-xs"
-        } ${
+        className={cn(
+          // Same base as Input / NativeSelect in field.tsx
+          "w-full flex items-center justify-between gap-2 rounded-lg border bg-card text-foreground transition-colors cursor-pointer text-left select-none",
+          isSmall ? "min-h-8 px-2.5 text-xs" : "min-h-10 px-3 text-sm",
           disabled
-            ? "opacity-50 cursor-not-allowed bg-zinc-100 dark:bg-zinc-800 text-zinc-400 border-zinc-200 dark:border-zinc-700"
+            ? "opacity-50 cursor-not-allowed border-hairline"
             : isOpen
-            ? "bg-white dark:bg-zinc-900 border-[#6d28d9] dark:border-[#b79bff] ring-2 ring-[#6d28d9]/20 dark:ring-[#b79bff]/20 text-zinc-900 dark:text-zinc-100"
-            : "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 text-zinc-800 dark:text-zinc-200"
-        } ${buttonClassName}`}
+            ? "border-brand ring-2 ring-brand/20"
+            : "border-foreground/20 hover:border-foreground/40"
+        )}
       >
-        <div className="flex items-center gap-2 truncate min-w-0">
-          {Icon && <Icon className="text-zinc-400 shrink-0 text-xs" />}
+        <span className="flex items-center gap-2 truncate min-w-0">
+          {Icon && <Icon aria-hidden className="size-4 shrink-0 text-muted-ink" />}
           {selectedOption?.color && (
             <span
-              className="w-2 h-2 rounded-full shrink-0"
+              aria-hidden
+              className="size-2 rounded-full shrink-0"
               style={{ backgroundColor: selectedOption.color }}
             />
           )}
           {selectedOption?.icon && (
             <span className="shrink-0">{selectedOption.icon}</span>
           )}
-          <span className="truncate">
+          <span className={cn("truncate", !selectedOption && "text-muted-ink")}>
             {selectedOption ? selectedOption.label : placeholder}
           </span>
           {selectedOption?.badge && (
-            <span className="px-1.5 py-0.2 rounded text-[11px] bg-zinc-100 dark:bg-zinc-800 text-zinc-500 font-mono">
+            <span className="ml-1 rounded bg-tint px-1.5 py-0.5 text-[11px] text-muted-ink font-mono">
               {selectedOption.badge}
             </span>
           )}
-        </div>
+        </span>
 
-        <FiChevronDown
-          className={`shrink-0 text-xs text-zinc-400 transition-transform duration-200 ${
-            isOpen ? "rotate-180 text-[#6d28d9] dark:text-[#b79bff]" : ""
-          }`}
+        <ChevronDown
+          aria-hidden
+          className={cn(
+            "size-4 shrink-0 text-muted-ink transition-transform duration-200 motion-reduce:transition-none",
+            isOpen && "rotate-180 text-brand-ink"
+          )}
         />
       </button>
 
-      {/* Popover Menu */}
+      {/* ---- Popover list ---- */}
       {isOpen && (
         <div
-          className={`absolute left-0 right-0 z-50 ${
-            openUpward ? "bottom-full mb-1" : "top-full mt-1"
-          } max-h-60 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 backdrop-blur-md p-1 shadow-2xl animate-in fade-in zoom-in-95 duration-100 ${menuClassName}`}
+          role="listbox"
+          ref={listRef}
+          aria-label={label || placeholder}
+          className={cn(
+            "absolute left-0 right-0 z-50",
+            openUpward ? "bottom-full mb-1" : "top-full mt-1",
+            "max-h-60 overflow-y-auto rounded-xl border border-hairline bg-card p-1 shadow-2xl",
+            "animate-in fade-in zoom-in-95 duration-100"
+          )}
         >
           {normalizedOptions.length === 0 ? (
-            <div className="px-3 py-2 text-xs text-zinc-400 text-center">
+            <div className="px-3 py-2 text-sm text-muted-ink text-center">
               No options available
             </div>
           ) : (
             normalizedOptions.map((opt) => {
               const isSelected =
-                String(opt.value).toLowerCase() === String(value).toLowerCase();
+                String(opt.value).toLowerCase() === String(value ?? "").toLowerCase();
               return (
                 <div
                   key={opt.value}
-                  onClick={() => {
-                    onChange(opt.value);
-                    setIsOpen(false);
+                  role="option"
+                  aria-selected={isSelected}
+                  tabIndex={0}
+                  onClick={() => { onChange(opt.value); setIsOpen(false); }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onChange(opt.value);
+                      setIsOpen(false);
+                    }
                   }}
-                  className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs transition-colors cursor-pointer select-none ${
+                  className={cn(
+                    "flex items-center justify-between gap-2 px-2.5 rounded-lg text-sm transition-colors cursor-pointer select-none outline-none",
+                    isSmall ? "min-h-8" : "min-h-9",
                     isSelected
-                      ? "bg-violet-50 dark:bg-violet-950/50 text-[#6d28d9] dark:text-[#a78bfa] font-bold"
-                      : "text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 hover:text-zinc-900 dark:hover:text-white"
-                  }`}
+                      ? "bg-tint text-brand-ink font-semibold"
+                      : "text-foreground hover:bg-tint focus-visible:bg-tint"
+                  )}
                 >
-                  <div className="flex items-center gap-2 truncate min-w-0">
+                  <span className="flex items-center gap-2 truncate min-w-0">
                     {opt.color && (
                       <span
-                        className="w-2 h-2 rounded-full shrink-0"
+                        aria-hidden
+                        className="size-2 rounded-full shrink-0"
                         style={{ backgroundColor: opt.color }}
                       />
                     )}
                     {opt.icon && <span className="shrink-0">{opt.icon}</span>}
                     <span className="truncate">{opt.label}</span>
-                  </div>
+                  </span>
 
                   {isSelected && (
-                    <FiCheck className="text-xs text-[#6d28d9] dark:text-[#a78bfa] shrink-0 font-bold" />
+                    <Check aria-hidden className="size-4 shrink-0 text-brand-ink" />
                   )}
                 </div>
               );

@@ -41,7 +41,7 @@ export const brandInput = z.object({
 
 const cut = (v: string, n: number) => v.trim().slice(0, n);
 const cuts = (v: string[], n: number, max: number) => v.map((x) => cut(x, max)).filter(Boolean).slice(0, n);
-const tag = (v: string) => v.replace(/[^\p{L}\p{N}_]/gu, "");
+const tag = (v: string) => v.replace(/[^\p{L}\p{M}\p{N}_]/gu, "");
 
 export function tidyBrand(b: Brand): Brand {
   return {

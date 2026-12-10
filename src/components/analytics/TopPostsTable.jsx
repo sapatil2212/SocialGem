@@ -66,15 +66,15 @@ export default function TopPostsTable({ posts = [], onRepurpose = null, loading 
   };
 
   return (
-    <div className="p-4 sm:p-5 rounded-xl border border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-[#0f0e22] shadow-xs space-y-4">
+    <div className="p-4 sm:p-5 rounded-2xl border border-hairline bg-card shadow-sm space-y-4">
       {/* Table Header and Search */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-200 dark:border-zinc-800/80">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-hairline">
         <div>
-          <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+          <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
             <FiAward className="text-amber-500 text-base" />
             <span>Top-Performing Content Leaderboard</span>
           </h3>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+          <p className="text-xs text-muted-ink mt-0.5">
             Ranked by engagement velocity, audience reach, and virality score
           </p>
         </div>
@@ -87,7 +87,7 @@ export default function TopPostsTable({ posts = [], onRepurpose = null, loading 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search top posts..."
-            className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 text-xs text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 focus:outline-none focus:border-[#6d28d9] dark:focus:border-zinc-700 transition-colors shadow-2xs"
+            className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-hairline bg-zinc-50 dark:bg-zinc-900/60 text-xs text-foreground placeholder-zinc-400 focus:outline-none focus:border-brand dark:focus:border-zinc-700 transition-colors shadow-2xs"
           />
         </div>
       </div>
@@ -96,7 +96,7 @@ export default function TopPostsTable({ posts = [], onRepurpose = null, loading 
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-zinc-200 dark:border-zinc-800/80 text-[11px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider select-none font-semibold">
+            <tr className="border-b border-hairline text-[11px] text-muted-ink uppercase tracking-wider select-none font-semibold">
               <th className="py-2.5 px-3 w-12 text-center">Rank</th>
               <th className="py-2.5 px-3">Post Content</th>
               <th className="py-2.5 px-3">Channel</th>
@@ -136,18 +136,18 @@ export default function TopPostsTable({ posts = [], onRepurpose = null, loading 
               <th className="py-2.5 px-3 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800/60">
+          <tbody className="divide-y divide-hairline/60">
             {sortedPosts.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-12 text-center">
                   <div className="flex flex-col items-center justify-center max-w-sm mx-auto space-y-2">
-                    <div className="w-10 h-10 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-400">
+                    <div className="w-10 h-10 rounded-full bg-tint flex items-center justify-center text-zinc-400">
                       <FiSearch className="text-sm" />
                     </div>
-                    <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                    <p className="text-xs font-bold text-foreground">
                       No posts found for this period
                     </p>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <p className="text-[11px] text-muted-ink">
                       Scheduled and published posts will appear here with live impressions, engagement rates, and platform delivery status.
                     </p>
                   </div>
@@ -184,7 +184,7 @@ export default function TopPostsTable({ posts = [], onRepurpose = null, loading 
                     {/* Content Thumbnail & Title */}
                     <td className="py-3 px-3 min-w-[260px] max-w-sm">
                       <div className="flex items-center gap-3">
-                        <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 relative shadow-2xs">
+                        <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 bg-tint border border-hairline relative shadow-2xs">
                           {post.mediaUrl ? (
                             <img
                               src={post.mediaUrl}
@@ -198,10 +198,10 @@ export default function TopPostsTable({ posts = [], onRepurpose = null, loading 
                           )}
                         </div>
                         <div className="min-w-0">
-                          <p className="font-semibold text-zinc-900 dark:text-zinc-100 truncate group-hover:text-[#6d28d9] dark:group-hover:text-[#a78bfa] transition-colors">
+                          <p className="font-semibold text-zinc-900 dark:text-zinc-100 truncate group-hover:text-brand-ink dark:group-hover:text-[#a78bfa] transition-colors">
                             {post.title}
                           </p>
-                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+                          <p className="text-[11px] text-muted-ink truncate mt-0.5">
                             {post.description || "No caption provided"}
                           </p>
                         </div>
@@ -219,7 +219,7 @@ export default function TopPostsTable({ posts = [], onRepurpose = null, loading 
                     </td>
 
                     {/* Impressions */}
-                    <td className="py-3 px-3 whitespace-nowrap font-mono font-bold text-zinc-900 dark:text-white">
+                    <td className="py-3 px-3 whitespace-nowrap font-mono font-bold text-foreground">
                       {(post.impressions || 0).toLocaleString()}
                     </td>
 
@@ -232,7 +232,7 @@ export default function TopPostsTable({ posts = [], onRepurpose = null, loading 
                     </td>
 
                     {/* Likes & Comments */}
-                    <td className="py-3 px-3 whitespace-nowrap text-zinc-600 dark:text-zinc-400">
+                    <td className="py-3 px-3 whitespace-nowrap text-muted-ink">
                       <div className="flex items-center gap-3 text-xs">
                         <span className="flex items-center gap-1" title="Likes">
                           <FiThumbsUp className="text-[11px] text-zinc-400" />
@@ -254,10 +254,10 @@ export default function TopPostsTable({ posts = [], onRepurpose = null, loading 
                             if (onRepurpose) {
                               onRepurpose(post);
                             } else {
-                              window.location.href = `/app?repurpose=${encodeURIComponent(post.id || "")}&title=${encodeURIComponent(post.title || "")}&desc=${encodeURIComponent(post.description || "")}`;
+                              window.location.href = `/calendar?repurpose=${encodeURIComponent(post.id || "")}&title=${encodeURIComponent(post.title || "")}&desc=${encodeURIComponent(post.description || "")}`;
                             }
                           }}
-                          className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#6d28d9]/10 dark:bg-[#6d28d9]/20 hover:bg-[#6d28d9] text-[#6d28d9] dark:text-[#c4b5fd] hover:text-white border border-[#6d28d9]/30 transition-all cursor-pointer flex items-center gap-1 shadow-2xs"
+                          className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-brand/10 dark:bg-brand/20 hover:bg-brand text-brand-ink dark:text-[#c4b5fd] hover:text-white border border-brand/30 transition-all cursor-pointer flex items-center gap-1 shadow-2xs"
                           title="Repurpose this winning post with AI"
                         >
                           <FiRepeat className="text-xs" />
@@ -268,7 +268,7 @@ export default function TopPostsTable({ posts = [], onRepurpose = null, loading 
                           href={post.publishedUrl || `https://${platKey === "x_twitter" ? "x" : platKey}.com`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                          className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-tint transition-colors"
                           title="View on platform"
                         >
                           <FiExternalLink className="text-xs" />

@@ -44,6 +44,6 @@ export type SignIn = z.infer<typeof signInSchema>;
 export type SignUp = z.infer<typeof signUpSchema>;
 
 // Same-origin paths only, so a crafted link cannot send people to another site.
-export function safePath(value: unknown, fallback = "/app") {
+export function safePath(value: unknown, fallback = "/overview") {
   return typeof value === "string" && /^\/(?![/\\])[^\s\\]*$/.test(value) ? value : fallback;
 }

@@ -85,7 +85,7 @@ describe("input rules", () => {
     expect(createPost.safeParse({ ...base, platforms: ["myspace"] }).success).toBe(false);
   });
   it("keeps redirects on this site", () => {
-    for (const bad of ["//evil.com", "/\\evil.com", "https://evil.com", "/\t/evil.com", undefined]) expect(safePath(bad)).toBe("/app");
+    for (const bad of ["//evil.com", "/\\evil.com", "https://evil.com", "/\t/evil.com", undefined]) expect(safePath(bad)).toBe("/overview");
     expect(safePath("/onboarding")).toBe("/onboarding");
   });
   it("normalises email and refuses look-alikes", () => {

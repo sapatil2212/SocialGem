@@ -1,0 +1,312 @@
+[
+ {
+  "id": "food-1",
+  "category": "Indian food photography",
+  "request": "A premium photo of soft idlis, crisp dosa and chutneys on a brass plate for our batter mix",
+  "subject": "idli, dosa, chutneys",
+  "composition": "plate in lower two thirds",
+  "style": "warm commercial food photography",
+  "format": "ig_portrait",
+  "words": []
+ },
+ {
+  "id": "food-2",
+  "category": "Indian food photography",
+  "request": "Diwali sweets box offer, kaju katli and ladoos, headline \"दिवाळी स्पेशल\"",
+  "subject": "kaju katli, ladoos",
+  "composition": "sweets centred, headline top",
+  "style": "festive food photography",
+  "format": "ig_portrait",
+  "words": [
+   "दिवाळी स्पेशल"
+  ]
+ },
+ {
+  "id": "food-3",
+  "category": "Indian food photography",
+  "request": "Steaming masala chai and vada pav at a rainy window, cosy mood",
+  "subject": "chai and vada pav",
+  "composition": "close-up, shallow depth",
+  "style": "moody lifestyle food",
+  "format": "ig_portrait",
+  "words": []
+ },
+ {
+  "id": "product-1",
+  "category": "Product photography",
+  "request": "A matte black wireless earbuds case on a stone podium, soft side light",
+  "subject": "earbuds case",
+  "composition": "single hero, centred",
+  "style": "studio product photography",
+  "format": "ig_square",
+  "words": []
+ },
+ {
+  "id": "product-2",
+  "category": "Product photography",
+  "request": "A stainless steel water bottle on a mountain rock at sunrise",
+  "subject": "steel bottle",
+  "composition": "bottle right third",
+  "style": "outdoor product photography",
+  "format": "ig_portrait",
+  "words": []
+ },
+ {
+  "id": "product-3",
+  "category": "Product photography",
+  "request": "Handmade soy candle with dried flowers on linen",
+  "subject": "candle",
+  "composition": "top-down flat lay",
+  "style": "natural editorial",
+  "format": "ig_square",
+  "words": []
+ },
+ {
+  "id": "health-1",
+  "category": "Healthcare advertisements",
+  "request": "A friendly Indian doctor talking with an elderly patient for our clinic",
+  "subject": "doctor and patient",
+  "composition": "faces in upper half, calm space below",
+  "style": "clean healthcare photography",
+  "format": "ig_portrait",
+  "words": []
+ },
+ {
+  "id": "health-2",
+  "category": "Healthcare advertisements",
+  "request": "Free dental check-up camp this Sunday, bright and trustworthy, headline \"Free Dental Check-up\"",
+  "subject": "smiling child, dentist",
+  "composition": "headline top",
+  "style": "bright healthcare poster",
+  "format": "ig_portrait",
+  "words": [
+   "Free Dental Check-up"
+  ]
+ },
+ {
+  "id": "health-3",
+  "category": "Healthcare advertisements",
+  "request": "Yoga for back pain relief, morning light, calm",
+  "subject": "woman doing yoga",
+  "composition": "subject left, space right",
+  "style": "wellness photography",
+  "format": "ig_story",
+  "words": []
+ },
+ {
+  "id": "beauty-1",
+  "category": "Beauty and cosmetics",
+  "request": "Premium Ayurvedic hair oil ad, Indian woman with long flowing black hair among herbs, leave space for text",
+  "subject": "Indian woman, long hair, herbs",
+  "composition": "woman left, space right",
+  "style": "commercial beauty photography",
+  "format": "ig_portrait",
+  "words": []
+ },
+ {
+  "id": "beauty-2",
+  "category": "Beauty and cosmetics",
+  "request": "Glowing skin serum with water splashes and rose petals",
+  "subject": "serum bottle",
+  "composition": "bottle centred",
+  "style": "luxury cosmetic photography",
+  "format": "ig_portrait",
+  "words": []
+ },
+ {
+  "id": "beauty-3",
+  "category": "Beauty and cosmetics",
+  "request": "Bridal makeup studio, Indian bride getting ready, elegant",
+  "subject": "Indian bride",
+  "composition": "close portrait",
+  "style": "cinematic bridal photography",
+  "format": "ig_portrait",
+  "words": []
+ },
+ {
+  "id": "estate-1",
+  "category": "Real estate",
+  "request": "Luxury 3 BHK apartments with garden view, golden hour exterior",
+  "subject": "modern apartment building",
+  "composition": "building fills frame, sky for text",
+  "style": "architectural photography",
+  "format": "ig_portrait",
+  "words": []
+ },
+ {
+  "id": "estate-2",
+  "category": "Real estate",
+  "request": "A warm modern living room of a new flat in Pune",
+  "subject": "living room",
+  "composition": "wide angle",
+  "style": "interior photography",
+  "format": "ig_portrait",
+  "words": []
+ },
+ {
+  "id": "estate-3",
+  "category": "Real estate",
+  "request": "Plots for sale near the highway, green open land with a family looking ahead",
+  "subject": "family and open land",
+  "composition": "family lower third",
+  "style": "bright realistic",
+  "format": "ig_portrait",
+  "words": []
+ },
+ {
+  "id": "fest-1",
+  "category": "Festival backgrounds",
+  "request": "Ganesh Chaturthi greetings with marigolds and modak, headline \"गणपती बाप्पा मोरया\"",
+  "subject": "Ganesha idol, marigolds, modak",
+  "composition": "idol centred, headline top",
+  "style": "festive devotional",
+  "format": "ig_portrait",
+  "words": [
+   "गणपती बाप्पा मोरया"
+  ]
+ },
+ {
+  "id": "fest-2",
+  "category": "Festival backgrounds",
+  "request": "Holi colour burst background with space for a message",
+  "subject": "colour powder bursts",
+  "composition": "empty centre",
+  "style": "vibrant",
+  "format": "ig_square",
+  "words": []
+ },
+ {
+  "id": "fest-3",
+  "category": "Festival backgrounds",
+  "request": "Navratri garba night with dancers and lights",
+  "subject": "garba dancers",
+  "composition": "wide scene",
+  "style": "cinematic festive",
+  "format": "ig_story",
+  "words": []
+ },
+ {
+  "id": "corp-1",
+  "category": "Corporate advertising",
+  "request": "A clinic booking software ad, receptionist smiling at a tablet, headline \"Book Right. Work Light.\"",
+  "subject": "receptionist, tablet",
+  "composition": "subject right, headline left",
+  "style": "modern SaaS advertising",
+  "format": "ig_portrait",
+  "words": [
+   "Book Right. Work Light."
+  ]
+ },
+ {
+  "id": "corp-2",
+  "category": "Corporate advertising",
+  "request": "Our team collaborating in a bright office, we are hiring, headline \"We are hiring\"",
+  "subject": "diverse Indian team",
+  "composition": "team lower half",
+  "style": "corporate photography",
+  "format": "linkedin_post",
+  "words": [
+   "We are hiring"
+  ]
+ },
+ {
+  "id": "corp-3",
+  "category": "Corporate advertising",
+  "request": "Accounting firm trust ad, a handshake over documents",
+  "subject": "handshake",
+  "composition": "close-up",
+  "style": "clean corporate",
+  "format": "linkedin_post",
+  "words": []
+ },
+ {
+  "id": "life-1",
+  "category": "Lifestyle photography",
+  "request": "Young woman enjoying cold coffee at a sunny cafe",
+  "subject": "woman with cold coffee",
+  "composition": "subject left",
+  "style": "candid lifestyle",
+  "format": "ig_portrait",
+  "words": []
+ },
+ {
+  "id": "life-2",
+  "category": "Lifestyle photography",
+  "request": "Father and daughter cycling in a park in the morning",
+  "subject": "father and daughter",
+  "composition": "wide, motion",
+  "style": "natural lifestyle",
+  "format": "ig_square",
+  "words": []
+ },
+ {
+  "id": "life-3",
+  "category": "Lifestyle photography",
+  "request": "A boy working out with dumbbells at home, motivating",
+  "subject": "young man, dumbbells",
+  "composition": "low angle",
+  "style": "energetic fitness",
+  "format": "ig_portrait",
+  "words": []
+ },
+ {
+  "id": "cine-1",
+  "category": "Cinematic images",
+  "request": "A lone traveller on a misty Western Ghats cliff at dawn",
+  "subject": "traveller, valley",
+  "composition": "small figure, huge landscape",
+  "style": "cinematic",
+  "format": "youtube_thumbnail",
+  "words": []
+ },
+ {
+  "id": "cine-2",
+  "category": "Cinematic images",
+  "request": "Neon-lit Mumbai street in rain at night with a food cart",
+  "subject": "street, food cart",
+  "composition": "leading lines",
+  "style": "cinematic neon",
+  "format": "ig_portrait",
+  "words": []
+ },
+ {
+  "id": "cine-3",
+  "category": "Cinematic images",
+  "request": "A chef flambéing in a dark kitchen",
+  "subject": "chef, flames",
+  "composition": "dramatic centre",
+  "style": "cinematic",
+  "format": "youtube_thumbnail",
+  "words": []
+ },
+ {
+  "id": "edu-1",
+  "category": "Educational illustrations",
+  "request": "The water cycle illustrated for children, no text",
+  "subject": "clouds, rain, river, sea",
+  "composition": "clear circular flow",
+  "style": "flat illustration",
+  "format": "ig_square",
+  "words": []
+ },
+ {
+  "id": "edu-2",
+  "category": "Educational illustrations",
+  "request": "Healthy plate food groups illustration, no text",
+  "subject": "plate with food groups",
+  "composition": "plate centred",
+  "style": "vector infographic",
+  "format": "ig_square",
+  "words": []
+ },
+ {
+  "id": "edu-3",
+  "category": "Educational illustrations",
+  "request": "How solar panels power a home, simple isometric illustration, no text",
+  "subject": "house, panels, sun",
+  "composition": "isometric",
+  "style": "3D illustration",
+  "format": "ig_portrait",
+  "words": []
+ }
+]

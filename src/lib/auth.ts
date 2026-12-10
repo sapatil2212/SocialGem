@@ -7,6 +7,7 @@ import { googleReady } from "@/server/entry";
 import { checkGoogleSignIn, googleLinked } from "@/server/google";
 import { verificationRequired } from "@/server/account";
 import { ensureWorkspace } from "@/server/workspaces";
+import { loginAllowed, PLAN_COOKIE, welcomeNewUser } from "@/server/onboarding";
 import { verifyPassword } from "@/server/password";
 import { allow, clientIp } from "@/server/rate-limit";
 import { signInSchema } from "./auth-schemas";
@@ -58,14 +59,19 @@ export const authOptions: NextAuthOptions = {
         const user = await prisma.user.findUnique({ where: { email } });
         if (!(await verifyPassword(password, user?.passwordHash)) || !user) throw new Error("InvalidLogin");
         if (!user.emailVerified && verificationRequired()) throw new Error("EmailNotVerified");
+        // A free trial that has ended locks the account until it is paid for.
+        if (!(await loginAllowed(user.id))) throw new Error("TrialEnded");
         return { id: user.id, name: user.name, email: user.email, image: user.image };
       },
     }),
   ],
   callbacks: {
-    async signIn({ account, profile }) {
+    async signIn({ account, profile, user }) {
       if (account?.provider !== "google") return true;
-      return checkGoogleSignIn(account.providerAccountId, profile as { email?: string; email_verified?: boolean; hd?: string });
+      const ok = await checkGoogleSignIn(account.providerAccountId, profile as { email?: string; email_verified?: boolean; hd?: string });
+      if (ok !== true) return ok;
+      // New Google accounts are not in the database yet, so they always pass.
+      return (await loginAllowed(user.id)) ? true : "/trial-ended";
     },
     async jwt({ token, user }) {
       const id = user?.id ?? (token.id as string | undefined);
@@ -84,6 +90,9 @@ export const authOptions: NextAuthOptions = {
     // Everyone lands on a working dashboard after signing in.
     async signIn({ user }) {
       await ensureWorkspace(user.id, user.name).catch((error: Error) => console.error("[workspace]", error.name));
+      // The plan picked on the sign-up page, kept in a cookie for the few minutes until here.
+      const plan = await import("next/headers").then(async ({ cookies }) => (await cookies()).get(PLAN_COOKIE)?.value).catch(() => undefined);
+      await welcomeNewUser(user.id, plan).catch((error: Error) => console.error("[welcome]", error.name));
     },
     async linkAccount({ user, profile }) {
       const row = await prisma.user.findUnique({ where: { id: user.id }, select: { email: true, emailVerified: true, image: true, createdAt: true } });

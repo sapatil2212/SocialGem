@@ -13,6 +13,7 @@ const ERRORS: Record<string, string> = {
   OAuthCallback: "Google sign-in was cancelled or did not finish. Please try again.",
   Callback: "Google sign-in was cancelled or did not finish. Please try again.",
   Configuration: "Sign-in is not set up correctly on this server.",
+  TrialEnded: "Your free trial has ended. Choose a plan to sign in again.",
 };
 
 // The sample values from .env.example do not count.

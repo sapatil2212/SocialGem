@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useForm, useWatch } from "react-hook-form";
@@ -11,6 +11,8 @@ import { FcGoogle } from "react-icons/fc";
 import { Button } from "@/components/ui/button";
 import { Field, FormAlert, Input } from "@/components/ui/field";
 import { signInSchema, signUpSchema, type SignIn, type SignUp } from "@/lib/auth-schemas";
+import { PLANS, TRIAL_DAYS, priceParts, type PlanKey } from "@/lib/plans";
+import { cn } from "@/lib/utils";
 import { postAccount } from "./api";
 import CodeStep from "./CodeStep";
 import { PasswordChecklist, PasswordInput } from "./PasswordField";
@@ -23,7 +25,7 @@ const LOGIN_ERRORS: Record<string, string> = {
 const OFFLINE = "We could not reach the server. Please try again.";
 
 // Sign-up and reset finish on the log in page. The email travels in this tab only, never in the address.
-const DONE = { verified: "Email confirmed. Log in to open your dashboard.", reset: "Password changed. Log in with the new one." };
+const DONE = { verified: "Email confirmed. Log in to open your dashboard.", reset: "Password changed. Log in with the new one.", deleted: "Your account and everything in it was deleted." };
 const KEY = "sg-login-email";
 
 export function leaveForLogin(reason: keyof typeof DONE, email: string, next?: string) {
@@ -31,7 +33,7 @@ export function leaveForLogin(reason: keyof typeof DONE, email: string, next?: s
     sessionStorage.setItem(KEY, email);
   } catch {}
   const query = new URLSearchParams({ done: reason });
-  if (next && next !== "/app") query.set("next", next);
+  if (next && next !== "/overview") query.set("next", next);
   window.location.assign(`/login?${query}`);
 }
 
@@ -57,7 +59,6 @@ function Google({ next, enabled, label, onError }: { next: string; enabled: bool
       <Button
         type="button"
         variant="outline"
-        size="lg"
         className="w-full"
         disabled={busy || !enabled}
         aria-busy={busy}
@@ -80,11 +81,11 @@ function Google({ next, enabled, label, onError }: { next: string; enabled: bool
 }
 
 function Switch({ mode, next }: { mode: "login" | "signup"; next: string }) {
-  const query = next === "/app" ? "" : `?next=${encodeURIComponent(next)}`;
+  const query = next === "/overview" ? "" : `?next=${encodeURIComponent(next)}`;
   return (
-    <nav aria-label="Account" className="mb-9 flex gap-1 rounded-xl border border-hairline bg-card p-1">
+    <nav aria-label="Account" className="mb-6 flex gap-1 rounded-xl border border-hairline bg-card p-1 text-sm">
       {([["login", "Log in"], ["signup", "Sign up"]] as const).map(([key, label]) => (
-        <Link key={key} href={`/${key}${query}`} aria-current={mode === key ? "page" : undefined} className="relative grid min-h-11 flex-1 place-items-center rounded-lg font-semibold">
+        <Link key={key} href={`/${key}${query}`} aria-current={mode === key ? "page" : undefined} className="relative grid min-h-9 flex-1 place-items-center rounded-lg font-semibold">
           {mode === key && <motion.span layoutId="auth-tab" className="absolute inset-0 rounded-lg bg-navy" transition={{ type: "spring", stiffness: 380, damping: 32 }} />}
           <span className={mode === key ? "relative text-white" : "relative"}>{label}</span>
         </Link>
@@ -96,8 +97,8 @@ function Switch({ mode, next }: { mode: "login" | "signup"; next: string }) {
 function Head({ title, text }: { title: string; text: ReactNode }) {
   return (
     <>
-      <h1 className="text-4xl">{title}</h1>
-      <p className="mt-3 mb-7 text-muted-ink">{text}</p>
+      <h1 className="!text-2xl !leading-tight">{title}</h1>
+      <p className="mt-1.5 mb-5 text-sm text-muted-ink">{text}</p>
     </>
   );
 }
@@ -112,7 +113,7 @@ function LoginFields({ next, error, google, done, email }: Props & { email: stri
   const [problem, setProblem] = useState(error);
   const [pending, setPending] = useState("");
   const { register, handleSubmit, formState, getValues } = useForm<SignIn>({ resolver: zodResolver(signInSchema), defaultValues: { email, password: "" } });
-  const message = done === "verified" || done === "reset" ? DONE[done] : "";
+  const message = done === "verified" || done === "reset" || done === "deleted" ? DONE[done] : "";
 
   const submit = async (values: SignIn) => {
     setProblem("");
@@ -123,6 +124,10 @@ function LoginFields({ next, error, google, done, email }: Props & { email: stri
           sessionStorage.removeItem(KEY);
         } catch {}
         window.location.assign(next);
+        return;
+      }
+      if (result?.error === "TrialEnded") {
+        window.location.assign("/trial-ended");
         return;
       }
       if (result?.error === "EmailNotVerified") {
@@ -173,7 +178,7 @@ function LoginFields({ next, error, google, done, email }: Props & { email: stri
           <PasswordInput autoComplete="current-password" {...register("password")} />
         </Field>
         <Link href="/forgot-password" className="flex min-h-11 w-fit items-center font-semibold text-brand-ink underline-offset-4 hover:underline">Forgot your password?</Link>
-        <Button size="lg" className="shimmer" disabled={formState.isSubmitting} aria-busy={formState.isSubmitting}>
+        <Button className="shimmer" disabled={formState.isSubmitting} aria-busy={formState.isSubmitting}>
           {formState.isSubmitting ? <><Spinner /> Logging in</> : <>Log in <ArrowRight /></>}
         </Button>
       </form>
@@ -181,7 +186,29 @@ function LoginFields({ next, error, google, done, email }: Props & { email: stri
   );
 }
 
-export function SignUpForm({ next, error, google }: Props) {
+/** The plan someone means to continue on after the trial. Kept in a cookie until they first sign in. */
+function PlanPicker({ value, onChange }: { value: PlanKey; onChange: (plan: PlanKey) => void }) {
+  useEffect(() => {
+    document.cookie = `sg_plan=${value}; path=/; max-age=86400; samesite=lax`;
+  }, [value]);
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-2 text-[0.8125rem] font-medium">Your plan after the {TRIAL_DAYS}-day free trial</legend>
+      <div className="grid grid-cols-3 gap-2">
+        {PLANS.map((p) => (
+          <button key={p.key} type="button" aria-pressed={value === p.key} onClick={() => onChange(p.key)} className={cn("relative grid cursor-pointer gap-0.5 rounded-lg border px-2 py-2 text-left transition-colors", value === p.key ? "border-brand bg-tint ring-1 ring-brand" : "border-hairline bg-card hover:border-brand/40")}>
+            <span className="text-[0.8125rem] font-semibold">{p.name}</span>
+            <span className="text-xs text-muted-ink">{priceParts(p).price}/mo</span>
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-muted-ink">Free for {TRIAL_DAYS} days, no card needed. You can change this later.</p>
+    </fieldset>
+  );
+}
+
+export function SignUpForm({ next, error, google, plan: initialPlan = "starter" }: Props & { plan?: PlanKey }) {
+  const [plan, setPlan] = useState<PlanKey>(initialPlan);
   const [problem, setProblem] = useState(error);
   const [sent, setSent] = useState<{ email: string; pending: string } | null>(null);
   const { register, handleSubmit, setError, control, formState } = useForm<SignUp>({
@@ -223,9 +250,10 @@ export function SignUpForm({ next, error, google }: Props) {
   return (
     <>
       <Switch mode="signup" next={next} />
-      <Head title="Create your account" text="We will email you a 6-digit code to confirm it is you." />
+      <Head title="Start your free trial" text={`${TRIAL_DAYS} days free, no card needed. We will email you a code to confirm it is you.`} />
       <form noValidate onSubmit={handleSubmit(submit)} className="grid gap-4">
         {problem && <FormAlert>{problem}</FormAlert>}
+        <PlanPicker value={plan} onChange={setPlan} />
         <Google label="Sign up with Google" next={next} enabled={google} onError={setProblem} />
         <Field label="Your name" error={errors.name?.message}>
           <Input autoComplete="name" placeholder="Asha Patil" {...register("name")} />
@@ -237,8 +265,8 @@ export function SignUpForm({ next, error, google }: Props) {
           <PasswordInput autoComplete="new-password" {...register("password")} />
         </Field>
         <PasswordChecklist value={password} />
-        <Button size="lg" className="shimmer mt-1" disabled={isSubmitting} aria-busy={isSubmitting}>
-          {isSubmitting ? <><Spinner /> Creating your account</> : <>Create account <ArrowRight /></>}
+        <Button className="shimmer mt-1" disabled={isSubmitting} aria-busy={isSubmitting}>
+          {isSubmitting ? <><Spinner /> Creating your account</> : <>Start {TRIAL_DAYS}-day free trial <ArrowRight /></>}
         </Button>
         <p className="text-sm text-muted-ink">
           By signing up, with email or Google, you accept the draft <Link href="/terms" className="underline">terms</Link> and <Link href="/privacy" className="underline">privacy policy</Link>.

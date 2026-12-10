@@ -1,24 +1,20 @@
 import { dataFor } from "@/server/data";
 import { guardWorkspace } from "@/server/guard";
+import { mediaFolders, UNFILED } from "@/server/media-folders";
 import { createMedia } from "@/server/schemas";
 
-const SYSTEM = ["All Media", "Post Uploads", "Thumbnails", "Reels & Shorts", "Campaigns", "Brand Assets"];
-
+/** `folder` is a folder name, "__unfiled" for files in no folder, or empty for everything. */
 export const GET = guardWorkspace({}, async ({ workspace, query }) => {
-  const assets = await dataFor(workspace.id).media.list();
-  const folder = query.get("folder") || "All Media";
+  const [assets, summary] = await Promise.all([dataFor(workspace.id).media.list(), mediaFolders(workspace.id).list()]);
+  const folder = query.get("folder") || "";
   const type = query.get("type") || "all";
   const search = (query.get("search") || "").trim().toLowerCase().slice(0, 100);
-  const names = [...new Set([...SYSTEM, ...assets.map((a) => a.folder)])];
+  const inFolder = (name: string) =>
+    !folder || folder === UNFILED || (folder === "__unfiled" ? name.toLowerCase() === UNFILED.toLowerCase() : name.toLowerCase() === folder.toLowerCase());
   const filtered = assets.filter(
-    (a) => (folder === "All Media" || a.folder === folder) && (type === "all" || a.type === type) && (!search || a.name.toLowerCase().includes(search) || a.tags.toLowerCase().includes(search))
+    (a) => inFolder(a.folder) && (type === "all" || a.type === type) && (!search || a.name.toLowerCase().includes(search) || a.tags.toLowerCase().includes(search))
   );
-  return {
-    assets: filtered,
-    folders: names.map((name) => ({ name, count: name === "All Media" ? assets.length : assets.filter((a) => a.folder === name).length })),
-    totalCount: assets.length,
-    filteredCount: filtered.length,
-  };
+  return { assets: filtered, ...summary, filteredCount: filtered.length };
 });
 
 export const POST = guardWorkspace({ body: createMedia, limit: { name: "media-create", max: 200, seconds: 3600 } }, async ({ workspace, body }) => ({

@@ -4,6 +4,7 @@ import type { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "../errors";
 import { claudeKey as key, claudeReady } from "./ready";
+import { aiAllowance } from "../plan";
 
 // The only module that talks to Claude. Every call is budget-checked and recorded.
 export { claudeReady };
@@ -43,8 +44,10 @@ const total = async (where: object) => Number((await prisma.aiUsage.aggregate({ 
 export const spentThisMonth = (workspaceId: string) => total({ workspaceId, createdAt: { gte: monthStart() } });
 
 export async function requireBudget(workspaceId: string, reserve: number) {
-  const [month, day] = await Promise.all([spentThisMonth(workspaceId), total({ createdAt: { gte: new Date(Date.now() - 86_400_000) } })]);
-  if (month + reserve > monthlyLimit()) throw new HttpError(402, "AI_BUDGET", "This workspace has used its AI budget for the month.");
+  const [month, day] = await Promise.all([aiAllowance(workspaceId), total({ createdAt: { gte: new Date(Date.now() - 86_400_000) } })]);
+  if (month.spent + reserve > month.limit) {
+    throw new HttpError(402, "AI_BUDGET", month.shared ? "Your plan's AI use for this month is used up. Upgrade in Plans & billing for more." : "This workspace has used its AI budget for the month.");
+  }
   if (day + reserve > dailyLimit()) throw new HttpError(503, "AI_BUSY", "AI is at its daily limit. Please try again tomorrow.");
 }
 

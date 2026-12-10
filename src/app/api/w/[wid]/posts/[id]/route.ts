@@ -1,12 +1,14 @@
 import { dataFor, fromPlatform, isEditable } from "@/server/data";
 import { guardWorkspace, HttpError, notFound } from "@/server/guard";
 import { enabledPlatforms, mediaProblem, platformKey } from "@/server/muapi";
+import { chargeAiPosts } from "@/server/credits";
+import { requirePosting } from "@/server/plan";
 import { nudgePublisher } from "@/server/publisher";
 import { updatePost } from "@/server/schemas";
 
 const locked = () => new HttpError(409, "LOCKED", "This post has already been sent, so it cannot be changed. Duplicate it instead.");
 
-export const PATCH = guardWorkspace({ body: updatePost, limit: { name: "post-edit", max: 300, seconds: 3600 } }, async ({ workspace, body, params }) => {
+export const PATCH = guardWorkspace({ body: updatePost, limit: { name: "post-edit", max: 300, seconds: 3600 } }, async ({ user, workspace, body, params }) => {
   const { posts, accounts } = dataFor(workspace.id);
   const current = await posts.raw(params.id);
   if (!current) throw notFound();
@@ -35,6 +37,8 @@ export const PATCH = guardWorkspace({ body: updatePost, limit: { name: "post-edi
     const problem = mediaProblem(platform, media, body.title ?? shown.title);
     if (problem) throw new HttpError(400, "INVALID", problem);
     if (!media && !(body.description ?? shown.description).trim() && !(body.title ?? shown.title).trim()) throw new HttpError(400, "INVALID", "Write something or add media.");
+    await requirePosting(workspace.id, [{ accountId: accountId ?? null, at: time! }], current.id);
+    await chargeAiPosts(workspace.id, user.id, [media]);
   }
 
   const { privacy, categoryId, madeForKids, disableComment, disableDuet, disableStitch } = body;

@@ -71,37 +71,37 @@ function FormattedMessage({ content }) {
   const cleaned = sanitizeText(content);
 
   return (
-    <div className="text-xs text-zinc-800 dark:text-zinc-200 leading-relaxed break-words space-y-1.5">
+    <div className="text-xs text-foreground leading-relaxed break-words space-y-1.5">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
           h1: ({ children }) => (
-            <h2 className="text-sm font-bold text-zinc-900 dark:text-white mt-2.5 mb-1 tracking-wide">
+            <h2 className="text-sm font-bold text-foreground mt-2.5 mb-1 tracking-wide">
               {children}
             </h2>
           ),
           h2: ({ children }) => (
-            <h3 className="text-xs font-bold text-zinc-900 dark:text-white mt-2 mb-1">
+            <h3 className="text-xs font-bold text-foreground mt-2 mb-1">
               {children}
             </h3>
           ),
           h3: ({ children }) => (
-            <h4 className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 mt-1.5 mb-1 uppercase tracking-wider">
+            <h4 className="text-[11px] font-semibold text-foreground mt-1.5 mb-1 uppercase tracking-wider">
               {children}
             </h4>
           ),
           p: ({ children }) => (
-            <p className="text-xs text-zinc-800 dark:text-zinc-200 leading-relaxed my-1">
+            <p className="text-xs text-foreground leading-relaxed my-1">
               {children}
             </p>
           ),
           strong: ({ children }) => (
-            <strong className="font-semibold text-zinc-900 dark:text-white">
+            <strong className="font-semibold text-foreground">
               {children}
             </strong>
           ),
           em: ({ children }) => (
-            <em className="italic text-zinc-700 dark:text-zinc-300">
+            <em className="italic text-foreground">
               {children}
             </em>
           ),
@@ -111,7 +111,7 @@ function FormattedMessage({ content }) {
             </ul>
           ),
           ol: ({ children }) => (
-            <ol className="space-y-1 my-1.5 pl-4 list-decimal text-zinc-800 dark:text-zinc-200 text-xs">
+            <ol className="space-y-1 my-1.5 pl-4 list-decimal text-foreground text-xs">
               {children}
             </ol>
           ),
@@ -119,14 +119,14 @@ function FormattedMessage({ content }) {
             const isOrdered = node?.parent?.tagName === "ol";
             if (isOrdered) {
               return (
-                <li className="text-xs text-zinc-800 dark:text-zinc-200 leading-relaxed my-0.5">
+                <li className="text-xs text-foreground leading-relaxed my-0.5">
                   {children}
                 </li>
               );
             }
             return (
-              <li className="flex items-start gap-2 text-xs text-zinc-800 dark:text-zinc-200 leading-relaxed my-0.5">
-                <span className="w-1 h-1 rounded-full bg-[#6d28d9] dark:bg-[#b79bff] mt-2 shrink-0" />
+              <li className="flex items-start gap-2 text-xs text-foreground leading-relaxed my-0.5">
+                <span className="w-1 h-1 rounded-full bg-brand dark:bg-[#b79bff] mt-2 shrink-0" />
                 <span className="flex-1">{children}</span>
               </li>
             );
@@ -134,9 +134,9 @@ function FormattedMessage({ content }) {
           code({ node, inline, className, children, ...props }) {
             const match = /language-(\w+)/.exec(className || "");
             return !inline ? (
-              <div className="my-2 rounded-md overflow-hidden border border-zinc-200 dark:border-[#2a2746] bg-zinc-100 dark:bg-[#0f0e22]">
+              <div className="my-2 rounded-md overflow-hidden border border-hairline bg-zinc-100 dark:bg-[#0f0e22]">
                 {match && (
-                  <div className="px-2.5 py-0.5 bg-zinc-200/80 dark:bg-[#18181b] border-b border-zinc-200 dark:border-[#2a2746] text-[11px] font-mono text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
+                  <div className="px-2.5 py-0.5 bg-zinc-200/80 dark:bg-[#18181b] border-b border-hairline text-[11px] font-mono text-muted-ink uppercase tracking-wider">
                     {match[1]}
                   </div>
                 )}
@@ -145,35 +145,35 @@ function FormattedMessage({ content }) {
                 </pre>
               </div>
             ) : (
-              <code className="px-1 py-0.2 rounded bg-zinc-100 dark:bg-[#1c1938] border border-zinc-200 dark:border-[#2a2746] font-mono text-[11px] text-[#6d28d9] dark:text-[#b79bff]" {...props}>
+              <code className="px-1 py-0.2 rounded bg-zinc-100 dark:bg-[#1c1938] border border-hairline font-mono text-[11px] text-brand-ink" {...props}>
                 {children}
               </code>
             );
           },
           blockquote: ({ children }) => (
-            <blockquote className="border-l-2 border-[#6d28d9] pl-2.5 py-0.5 my-1.5 text-xs italic text-zinc-600 dark:text-zinc-400 bg-[#6d28d9]/5 rounded-r">
+            <blockquote className="border-l-2 border-brand pl-2.5 py-0.5 my-1.5 text-xs italic text-muted-ink bg-brand/5 rounded-r">
               {children}
             </blockquote>
           ),
           table: ({ children }) => (
-            <div className="overflow-x-auto my-2 border border-zinc-200 dark:border-[#2a2746] rounded-md">
-              <table className="min-w-full divide-y divide-zinc-200 dark:divide-[#2a2746] text-xs text-zinc-800 dark:text-zinc-300">
+            <div className="overflow-x-auto my-2 border border-hairline rounded-md">
+              <table className="min-w-full divide-y divide-hairline text-xs text-zinc-800 dark:text-zinc-300">
                 {children}
               </table>
             </div>
           ),
           th: ({ children }) => (
-            <th className="px-2.5 py-1.5 bg-zinc-100 dark:bg-[#15132b] text-left font-semibold text-zinc-900 dark:text-white text-xs">
+            <th className="px-2.5 py-1.5 bg-zinc-100 dark:bg-[#15132b] text-left font-semibold text-foreground text-xs">
               {children}
             </th>
           ),
           td: ({ children }) => (
-            <td className="px-2.5 py-1.5 border-t border-zinc-200 dark:border-[#2a2746] text-zinc-700 dark:text-zinc-300 text-xs">
+            <td className="px-2.5 py-1.5 border-t border-hairline text-foreground text-xs">
               {children}
             </td>
           ),
           a: ({ children, href }) => (
-            <a href={href} className="text-[#6d28d9] dark:text-[#b79bff] hover:underline font-medium" target="_blank" rel="noopener noreferrer">
+            <a href={href} className="text-brand-ink hover:underline font-medium" target="_blank" rel="noopener noreferrer">
               {children}
             </a>
           ),
@@ -198,11 +198,11 @@ function PostProposalCard({ proposal, index, total, onOpenComposer }) {
   };
 
   return (
-    <div className="p-3 rounded-md bg-zinc-50 dark:bg-[#181717] border border-zinc-200 dark:border-[#2a2746] space-y-2 transition-colors">
-      <div className="flex items-center justify-between border-b border-zinc-200 dark:border-[#2a2746] pb-1.5">
+    <div className="p-3 rounded-md bg-zinc-50 dark:bg-[#181717] border border-hairline space-y-2 transition-colors">
+      <div className="flex items-center justify-between border-b border-hairline pb-1.5">
         <div className="flex items-center gap-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
-          <span className="text-[11px] font-bold text-[#6d28d9] dark:text-[#b79bff] uppercase tracking-wider">
+          <span className="text-[11px] font-bold text-brand-ink uppercase tracking-wider">
             {total > 1 ? `Proposal #${index + 1}` : "Proposed Post"}
           </span>
         </div>
@@ -213,7 +213,7 @@ function PostProposalCard({ proposal, index, total, onOpenComposer }) {
             return (
               <span
                 key={pKey}
-                className="p-1 rounded bg-zinc-200/70 dark:bg-[#1c1938] text-zinc-700 dark:text-zinc-300"
+                className="p-1 rounded bg-zinc-200/70 dark:bg-[#1c1938] text-foreground"
                 title={pInfo.name}
               >
                 <PIcon className="text-xs" />
@@ -225,10 +225,10 @@ function PostProposalCard({ proposal, index, total, onOpenComposer }) {
 
       {proposal.title && (
         <div>
-          <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider block">
+          <span className="text-[11px] font-semibold text-muted-ink uppercase tracking-wider block">
             Title
           </span>
-          <p className="text-xs font-semibold text-zinc-900 dark:text-white mt-0.5">
+          <p className="text-xs font-semibold text-foreground mt-0.5">
             {proposal.title}
           </p>
         </div>
@@ -236,10 +236,10 @@ function PostProposalCard({ proposal, index, total, onOpenComposer }) {
 
       {proposal.description && (
         <div>
-          <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider block">
+          <span className="text-[11px] font-semibold text-muted-ink uppercase tracking-wider block">
             Content
           </span>
-          <p className="text-xs text-zinc-700 dark:text-zinc-300 mt-0.5 line-clamp-4 whitespace-pre-wrap">
+          <p className="text-xs text-foreground mt-0.5 line-clamp-4 whitespace-pre-wrap">
             {proposal.description}
           </p>
         </div>
@@ -247,7 +247,7 @@ function PostProposalCard({ proposal, index, total, onOpenComposer }) {
 
       {proposal.tags && (
         <div>
-          <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider block">
+          <span className="text-[11px] font-semibold text-muted-ink uppercase tracking-wider block">
             Tags
           </span>
           <p className="text-[11px] text-sky-600 dark:text-sky-400 font-mono mt-0.5">
@@ -257,11 +257,11 @@ function PostProposalCard({ proposal, index, total, onOpenComposer }) {
       )}
 
       {/* Action Row */}
-      <div className="pt-1.5 border-t border-zinc-200 dark:border-[#2a2746] flex items-center justify-between gap-2">
+      <div className="pt-1.5 border-t border-hairline flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => setShowJson(!showJson)}
-          className="text-[11px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white px-2 py-0.5 rounded bg-zinc-200/70 dark:bg-[#1c1938] hover:bg-zinc-300 dark:hover:bg-[#2a2746] transition-colors cursor-pointer"
+          className="text-[11px] text-muted-ink hover:text-zinc-900 dark:hover:text-white px-2 py-0.5 rounded bg-zinc-200/70 dark:bg-[#1c1938] hover:bg-zinc-300 dark:hover:bg-[#2a2746] transition-colors cursor-pointer"
         >
           {showJson ? "Hide JSON" : "JSON"}
         </button>
@@ -269,7 +269,7 @@ function PostProposalCard({ proposal, index, total, onOpenComposer }) {
         <button
           type="button"
           onClick={() => onOpenComposer(proposal)}
-          className="px-3 py-1 rounded-md bg-[#6d28d9] hover:bg-[#5b1fc0] text-white text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+          className="px-3 py-1 rounded-md bg-brand hover:bg-brand-hover text-white text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
         >
           <FiCalendar className="text-xs" />
           <span>Open in Composer</span>
@@ -278,13 +278,13 @@ function PostProposalCard({ proposal, index, total, onOpenComposer }) {
 
       {/* Collapsible Raw JSON Display */}
       {showJson && (
-        <div className="mt-2 rounded bg-zinc-100 dark:bg-[#0f0e22] border border-zinc-200 dark:border-[#2a2746] p-2 relative">
-          <div className="flex items-center justify-between mb-1 text-[11px] font-mono text-zinc-600 dark:text-zinc-400">
+        <div className="mt-2 rounded bg-zinc-100 dark:bg-[#0f0e22] border border-hairline p-2 relative">
+          <div className="flex items-center justify-between mb-1 text-[11px] font-mono text-muted-ink">
             <span>Payload:</span>
             <button
               type="button"
               onClick={handleCopyJson}
-              className="text-[#6d28d9] dark:text-[#b79bff] hover:underline text-[11px] font-semibold cursor-pointer"
+              className="text-brand-ink hover:underline text-[11px] font-semibold cursor-pointer"
             >
               {copied ? "Copied" : "Copy"}
             </button>
@@ -619,9 +619,9 @@ export default function AgentWorkspace() {
 
   if (status === "unauthenticated") {
     return (
-      <div className="h-full flex flex-col items-center justify-center p-6 bg-[#f8f9fa] dark:bg-[#0f0e22] text-zinc-900 dark:text-white transition-colors">
+      <div className="h-full flex flex-col items-center justify-center p-6 bg-background text-foreground transition-colors">
         <div className="max-w-sm text-center space-y-3">
-          <div className="w-10 h-10 rounded-lg bg-white dark:bg-[#15132b] border border-zinc-200 dark:border-[#2a2746] text-[#6d28d9] dark:text-[#b79bff] flex items-center justify-center mx-auto shadow-xs">
+          <div className="w-10 h-10 rounded-lg bg-card border border-hairline text-brand-ink flex items-center justify-center mx-auto shadow-xs">
             <FaRobot className="text-lg" />
           </div>
           <h2 className="text-lg font-bold">Sign In to Use the Agent</h2>
@@ -630,7 +630,7 @@ export default function AgentWorkspace() {
           </p>
           <button
             onClick={() => signIn()}
-            className="px-4 py-2 rounded-md bg-[#6d28d9] hover:bg-[#5b1fc0] text-white text-xs font-semibold transition-colors cursor-pointer"
+            className="px-4 py-2 rounded-md bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors cursor-pointer"
           >
             Sign In with Google
           </button>
@@ -640,21 +640,21 @@ export default function AgentWorkspace() {
   }
 
   return (
-    <div className="h-full w-full bg-[#f8f9fa] dark:bg-[#0f0e22] text-zinc-900 dark:text-zinc-100 flex flex-col overflow-hidden transition-colors">
+    <div className="h-full w-full bg-background text-zinc-900 dark:text-zinc-100 flex flex-col overflow-hidden transition-colors">
       {/* 3-Panel Main Layout */}
-      <div className="flex-1 h-full min-h-0 flex overflow-hidden divide-x divide-zinc-200 dark:divide-[#2a2746]">
+      <div className="flex-1 h-full min-h-0 flex overflow-hidden divide-x divide-hairline">
         
         {/* ========================================================= */}
         {/* LEFT SIDEBAR: Select Channels (w-[230px])                  */}
         {/* ========================================================= */}
-        <aside className="w-[230px] min-w-[230px] max-w-[230px] h-full bg-white dark:bg-[#131128] flex flex-col shrink-0 select-none overflow-hidden transition-colors">
+        <aside className="w-[230px] min-w-[230px] max-w-[230px] h-full bg-card flex flex-col shrink-0 select-none overflow-hidden transition-colors">
           <div className="p-3.5 flex flex-col h-full min-h-0 overflow-hidden">
             {/* Header */}
             <div className="flex items-center justify-between mb-3 shrink-0">
               <h2 className="text-xs font-bold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider">
                 Channels
               </h2>
-              <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-[#6d28d9]/10 dark:bg-[#6d28d9]/15 text-[#6d28d9] dark:text-[#b79bff] border border-[#6d28d9]/20 dark:border-[#6d28d9]/30">
+              <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-brand/10 dark:bg-brand/15 text-brand-ink border border-brand/20 dark:border-brand/30">
                 {selectedChannels.length} active
               </span>
             </div>
@@ -662,11 +662,11 @@ export default function AgentWorkspace() {
             {/* Channel List */}
             <div className="flex-1 min-h-0 overflow-y-auto space-y-1 pr-0.5">
               {accounts.length === 0 ? (
-                <div className="p-3 rounded-md bg-zinc-50 dark:bg-[#15132b] border border-zinc-200 dark:border-[#2a2746] text-center space-y-2 my-1">
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">No channels connected.</p>
+                <div className="p-3 rounded-md bg-zinc-50 dark:bg-[#15132b] border border-hairline text-center space-y-2 my-1">
+                  <p className="text-xs text-muted-ink">No channels connected.</p>
                   <Link
                     href="/integrations"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#6d28d9] hover:bg-[#5b1fc0] text-white text-xs font-medium transition-colors"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-brand hover:bg-brand-hover text-white text-xs font-medium transition-colors"
                   >
                     <FiPlus className="text-xs" />
                     <span>Connect</span>
@@ -686,8 +686,8 @@ export default function AgentWorkspace() {
                       onClick={() => toggleChannel(platKey)}
                       className={`px-2.5 py-2 rounded-md cursor-pointer transition-colors flex items-center justify-between text-xs border ${
                         isSelected
-                          ? "bg-[#6d28d9]/10 dark:bg-[#1c1938] border-[#6d28d9]/30 dark:border-[#302c52] text-zinc-900 dark:text-white"
-                          : "bg-transparent border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-[#15132b]"
+                          ? "bg-brand/10 dark:bg-[#1c1938] border-brand/30 dark:border-[#302c52] text-foreground"
+                          : "bg-transparent border-transparent text-muted-ink hover:text-zinc-900 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-[#15132b]"
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
@@ -696,7 +696,7 @@ export default function AgentWorkspace() {
                           <div className="text-xs font-medium truncate">
                             {config.name}
                           </div>
-                          <div className="text-[11px] text-zinc-400 dark:text-zinc-500 truncate">
+                          <div className="text-[11px] text-muted-ink truncate">
                             {acc.account_name || "Connected"}
                           </div>
                         </div>
@@ -711,10 +711,10 @@ export default function AgentWorkspace() {
             </div>
 
             {/* Bottom Add Channel Button */}
-            <div className="pt-2.5 border-t border-zinc-200 dark:border-[#2a2746] mt-auto shrink-0">
+            <div className="pt-2.5 border-t border-hairline mt-auto shrink-0">
               <Link
                 href="/integrations"
-                className="w-full h-8 rounded-md border border-zinc-200 dark:border-[#2a2746] hover:border-[#6d28d9] text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white text-xs font-medium flex items-center justify-center gap-1.5 transition-colors bg-zinc-50 dark:bg-[#15132b] hover:bg-zinc-100 dark:hover:bg-[#1c1938]"
+                className="w-full h-8 rounded-md border border-hairline hover:border-brand text-muted-ink hover:text-zinc-900 dark:hover:text-white text-xs font-medium flex items-center justify-center gap-1.5 transition-colors bg-zinc-50 dark:bg-[#15132b] hover:bg-zinc-100 dark:hover:bg-[#1c1938]"
               >
                 <FiPlus className="text-xs" />
                 <span>Add Channel</span>
@@ -726,16 +726,16 @@ export default function AgentWorkspace() {
         {/* ========================================================= */}
         {/* CENTER PANEL: Agent Chat                                  */}
         {/* ========================================================= */}
-        <main className="flex-1 h-full min-h-0 flex flex-col bg-[#f8f9fa] dark:bg-[#0f0e22] overflow-hidden relative transition-colors">
+        <main className="flex-1 h-full min-h-0 flex flex-col bg-background overflow-hidden relative transition-colors">
           {/* Top Bar */}
-          <div className="shrink-0 px-4 py-2.5 border-b border-zinc-200 dark:border-[#2a2746] bg-white dark:bg-[#131128] flex items-center justify-between transition-colors">
+          <div className="shrink-0 px-4 py-2.5 border-b border-hairline bg-card flex items-center justify-between transition-colors">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-7 h-7 rounded-md bg-[#6d28d9]/10 dark:bg-[#6d28d9]/15 border border-[#6d28d9]/20 dark:border-[#6d28d9]/30 flex items-center justify-center text-[#6d28d9] dark:text-[#b79bff] text-xs shrink-0">
+              <div className="w-7 h-7 rounded-md bg-brand/10 dark:bg-brand/15 border border-brand/20 dark:border-brand/30 flex items-center justify-center text-brand-ink text-xs shrink-0">
                 <FaRobot />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h1 className="text-xs font-bold text-zinc-900 dark:text-white uppercase tracking-wider">
+                  <h1 className="text-xs font-bold text-foreground uppercase tracking-wider">
                     Marketing Agent
                   </h1>
                   <span className="px-1.5 py-0.2 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
@@ -745,7 +745,7 @@ export default function AgentWorkspace() {
                 </div>
                 {/* Active Channel Pills */}
                 <div className="flex items-center gap-1 mt-0.5 flex-wrap">
-                  <span className="text-[11px] text-zinc-400 dark:text-zinc-500">Channels:</span>
+                  <span className="text-[11px] text-muted-ink">Channels:</span>
                   {selectedChannels.length === 0 ? (
                     <span className="text-[11px] text-amber-500 dark:text-amber-400">None selected</span>
                   ) : (
@@ -753,7 +753,7 @@ export default function AgentWorkspace() {
                       const p = PLATFORM_ICONS[k] || { name: k, Icon: FaShareAlt, color: "text-zinc-400" };
                       const PIcon = p.Icon;
                       return (
-                        <span key={k} className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-zinc-100 dark:bg-[#1c1938] text-[11px] text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-transparent">
+                        <span key={k} className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-zinc-100 dark:bg-[#1c1938] text-[11px] text-foreground border border-zinc-200 dark:border-transparent">
                           <PIcon className={`text-[8px] ${p.color}`} />
                           <span>{p.name}</span>
                         </span>
@@ -770,7 +770,7 @@ export default function AgentWorkspace() {
               onClick={handleNewThread}
               className="px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-[#1c1938] hover:bg-zinc-200 dark:hover:bg-[#2a2746] border border-zinc-200 dark:border-[#302c52] text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:text-zinc-900 dark:hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
             >
-              <FiPlus className="text-xs text-[#6d28d9] dark:text-[#b79bff]" />
+              <FiPlus className="text-xs text-brand-ink" />
               <span>New Chat</span>
             </button>
           </div>
@@ -787,11 +787,11 @@ export default function AgentWorkspace() {
                   {/* Avatar */}
                   <div className="shrink-0 mt-0.5">
                     {isUser ? (
-                      <div className="w-6 h-6 rounded-md bg-[#6d28d9] text-white flex items-center justify-center font-bold text-[11px]">
+                      <div className="w-6 h-6 rounded-md bg-brand text-white flex items-center justify-center font-bold text-[11px]">
                         U
                       </div>
                     ) : (
-                      <div className="w-6 h-6 rounded-md bg-zinc-200 dark:bg-[#2a2746] text-[#6d28d9] dark:text-[#b79bff] flex items-center justify-center text-[11px]">
+                      <div className="w-6 h-6 rounded-md bg-zinc-200 dark:bg-[#2a2746] text-brand-ink flex items-center justify-center text-[11px]">
                         <FaRobot />
                       </div>
                     )}
@@ -802,8 +802,8 @@ export default function AgentWorkspace() {
                     <div
                       className={`p-3 rounded-lg text-xs leading-relaxed ${
                         isUser
-                          ? "bg-[#6d28d9] text-white shadow-xs"
-                          : "bg-white dark:bg-[#15132b] border border-zinc-200 dark:border-[#2a2746] text-zinc-800 dark:text-zinc-200 shadow-xs dark:shadow-none"
+                          ? "bg-brand text-white shadow-xs"
+                          : "bg-card border border-hairline text-foreground shadow-xs dark:shadow-none"
                       }`}
                     >
                       {isUser ? (
@@ -843,11 +843,11 @@ export default function AgentWorkspace() {
             {/* Thinking Indicator */}
             {isThinking && (
               <div className="flex gap-2.5 max-w-2xl mr-auto">
-                <div className="w-6 h-6 rounded-md bg-zinc-200 dark:bg-[#2a2746] text-[#6d28d9] dark:text-[#b79bff] flex items-center justify-center text-[11px] shrink-0">
+                <div className="w-6 h-6 rounded-md bg-zinc-200 dark:bg-[#2a2746] text-brand-ink flex items-center justify-center text-[11px] shrink-0">
                   <FaRobot className="animate-spin" />
                 </div>
-                <div className="p-2.5 rounded-lg bg-white dark:bg-[#15132b] border border-zinc-200 dark:border-[#2a2746] text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
-                  <div className="w-3 h-3 border-2 border-[#6d28d9] dark:border-[#b79bff] border-t-transparent rounded-full animate-spin" />
+                <div className="p-2.5 rounded-lg bg-card border border-hairline text-xs text-muted-ink flex items-center gap-2">
+                  <div className="w-3 h-3 border-2 border-brand dark:border-[#b79bff] border-t-transparent rounded-full animate-spin" />
                   <span>Agent is thinking...</span>
                 </div>
               </div>
@@ -866,7 +866,7 @@ export default function AgentWorkspace() {
           {/* Quick Suggestions */}
           {messages.length <= 2 && (
             <div className="shrink-0 px-4 pb-2">
-              <span className="text-[11px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider block mb-1">
+              <span className="text-[11px] font-bold text-muted-ink uppercase tracking-wider block mb-1">
                 Suggestions:
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -875,7 +875,7 @@ export default function AgentWorkspace() {
                     key={idx}
                     type="button"
                     onClick={() => handleSendMessage(suggestion)}
-                    className="px-2.5 py-1 rounded-md bg-white dark:bg-[#15132b] hover:bg-zinc-100 dark:hover:bg-[#1c1938] border border-zinc-200 dark:border-[#2a2746] text-[11px] text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer text-left flex items-center gap-1.5 shadow-xs"
+                    className="px-2.5 py-1 rounded-md bg-card hover:bg-zinc-100 dark:hover:bg-[#1c1938] border border-hairline text-[11px] text-foreground hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer text-left flex items-center gap-1.5 shadow-xs"
                   >
                     <FaBolt className="text-[11px] text-amber-500 dark:text-amber-400 shrink-0" />
                     <span className="truncate max-w-xs">{suggestion}</span>
@@ -886,13 +886,13 @@ export default function AgentWorkspace() {
           )}
 
           {/* Floating Input Box */}
-          <div className="shrink-0 p-3 border-t border-zinc-200 dark:border-[#2a2746] bg-white dark:bg-[#131128] transition-colors">
+          <div className="shrink-0 p-3 border-t border-hairline bg-card transition-colors">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 handleSendMessage();
               }}
-              className="relative flex items-center bg-zinc-50 dark:bg-[#15132b] border border-zinc-300 dark:border-[#2a2746] rounded-lg focus-within:border-[#6d28d9] transition-colors"
+              className="relative flex items-center bg-zinc-50 dark:bg-[#15132b] border border-zinc-300 dark:border-[#2a2746] rounded-lg focus-within:border-brand transition-colors"
             >
               <textarea
                 value={inputText}
@@ -911,14 +911,14 @@ export default function AgentWorkspace() {
                 <button
                   type="submit"
                   disabled={!inputText.trim() || isThinking}
-                  className="w-7 h-7 rounded-md bg-[#6d28d9] hover:bg-[#5b1fc0] text-white flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  className="w-7 h-7 rounded-md bg-brand hover:bg-brand-hover text-white flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                   title="Send"
                 >
                   <FaPaperPlane className="text-[11px]" />
                 </button>
               </div>
             </form>
-            <div className="flex items-center justify-between text-[11px] text-zinc-400 dark:text-zinc-500 mt-1 px-0.5">
+            <div className="flex items-center justify-between text-[11px] text-muted-ink mt-1 px-0.5">
               <span>Enter to send • Shift+Enter for newline</span>
               <span>{selectedChannels.length} active channels</span>
             </div>
@@ -928,14 +928,14 @@ export default function AgentWorkspace() {
         {/* ========================================================= */}
         {/* RIGHT SIDEBAR: Chat History (w-[230px])                   */}
         {/* ========================================================= */}
-        <aside className="w-[230px] min-w-[230px] max-w-[230px] h-full bg-white dark:bg-[#131128] flex flex-col shrink-0 select-none overflow-hidden transition-colors">
+        <aside className="w-[230px] min-w-[230px] max-w-[230px] h-full bg-card flex flex-col shrink-0 select-none overflow-hidden transition-colors">
           <div className="p-3.5 flex flex-col h-full min-h-0 overflow-hidden">
             {/* Header */}
             <div className="flex items-center justify-between mb-3 shrink-0">
               <h2 className="text-xs font-bold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider">
                 History
               </h2>
-              <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-100 dark:bg-[#1c1938] text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-[#2a2746]">
+              <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-100 dark:bg-[#1c1938] text-muted-ink border border-hairline">
                 {threads.length} {threads.length === 1 ? "chat" : "chats"}
               </span>
             </div>
@@ -945,7 +945,7 @@ export default function AgentWorkspace() {
               <button
                 type="button"
                 onClick={handleNewThread}
-                className="w-full h-8 rounded-md bg-[#6d28d9] hover:bg-[#5b1fc0] text-white font-medium text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="w-full h-8 rounded-md bg-brand hover:bg-brand-hover text-white font-medium text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <FiPlus size={14} />
                 <span>New chat</span>
@@ -962,14 +962,14 @@ export default function AgentWorkspace() {
                     onClick={() => handleSelectThread(thread.id)}
                     className={`group px-2.5 py-1.5 rounded-md cursor-pointer transition-colors flex items-center justify-between text-xs border ${
                       isActive
-                        ? "bg-zinc-100 dark:bg-[#1c1938] text-zinc-900 dark:text-white font-medium border-zinc-300 dark:border-[#302c52]"
-                        : "bg-transparent text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-[#15132b] hover:text-zinc-900 dark:hover:text-zinc-200 border-transparent"
+                        ? "bg-zinc-100 dark:bg-[#1c1938] text-foreground font-medium border-zinc-300 dark:border-[#302c52]"
+                        : "bg-transparent text-muted-ink hover:bg-zinc-100 dark:hover:bg-[#15132b] hover:text-zinc-900 dark:hover:text-zinc-200 border-transparent"
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <FiMessageSquare 
                         size={12} 
-                        className={`shrink-0 ${isActive ? "text-[#6d28d9] dark:text-[#b79bff]" : "text-zinc-400 dark:text-zinc-500"}`} 
+                        className={`shrink-0 ${isActive ? "text-brand-ink" : "text-muted-ink"}`} 
                       />
                       <span className="text-xs truncate">
                         {thread.title}

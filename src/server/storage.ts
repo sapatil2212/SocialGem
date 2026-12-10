@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, open, rename, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import sharp from "sharp";
 import { HttpError } from "./errors";
@@ -105,4 +105,39 @@ export async function openStored(name: string) {
   } catch {
     return null;
   }
+}
+
+/**
+ * A post's picture or video as bytes, for platforms that take uploads rather than links.
+ * Our own files are read from disk; any other link must be a public https address.
+ */
+export async function readPostMedia(url: string): Promise<{ bytes: Buffer; contentType: string; video: boolean }> {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new HttpError(400, "MEDIA", "The post's picture or video link is not valid.");
+  }
+  const own = /^\/m\/([a-f0-9]{32}\.[a-z0-9]+)$/.exec(parsed.pathname);
+  const file = own ? await openStored(own[1]) : null;
+  if (file) {
+    return { bytes: await readFile(/* turbopackIgnore: true */ file.path), contentType: file.contentType, video: file.contentType.startsWith("video/") };
+  }
+  // Someone else's file: public https only, never an address inside our network.
+  const host = parsed.hostname;
+  if (parsed.protocol !== "https:" || host === "localhost" || /^[\d.]+$/.test(host) || host.includes(":") || host.endsWith(".local") || host.endsWith(".internal")) {
+    throw new HttpError(400, "MEDIA", "The post's picture or video must be uploaded to SocialGem or be a public https link.");
+  }
+  let response: Response;
+  try {
+    response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(30_000) });
+  } catch {
+    throw new HttpError(400, "MEDIA", "We could not download the post's picture or video.");
+  }
+  const size = Number(response.headers.get("content-length") || 0);
+  if (!response.ok || size > MAX_VIDEO) throw new HttpError(400, "MEDIA", "We could not download the post's picture or video.");
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const ext = bytes.length <= MAX_VIDEO ? sniff(bytes.subarray(0, 64)) : null;
+  if (!ext) throw new HttpError(400, "MEDIA", "The post's link is not a picture or video we can use.");
+  return { bytes, contentType: TYPES[ext], video: ext === "mp4" || ext === "mov" || ext === "webm" };
 }

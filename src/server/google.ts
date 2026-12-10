@@ -95,7 +95,7 @@ export async function unlinkGoogle(userId: string, password: string) {
 
 export async function accountDetails(userId: string) {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, email: true, image: true, passwordHash: true, createdAt: true, accounts: { where: { provider: "google" }, select: { id: true } } } });
-  return { name: user.name ?? "", email: user.email ?? "", image: user.image, password: Boolean(user.passwordHash), google: user.accounts.length > 0 };
+  return { name: user.name ?? "", email: user.email ?? "", image: user.image, password: Boolean(user.passwordHash), google: user.accounts.length > 0, createdAt: user.createdAt.toISOString() };
 }
 
 export const renameUser = (id: string, name: string) => prisma.user.update({ where: { id }, data: { name }, select: { name: true } });

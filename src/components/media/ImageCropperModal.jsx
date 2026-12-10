@@ -182,6 +182,10 @@ export default function ImageCropperModal({
 
       const formData = new FormData();
       formData.append("file", blob, fileName);
+      // Added to the library by the upload route itself (works on a local http server too).
+      formData.append("folder", "Thumbnails");
+      formData.append("name", fileName);
+      formData.append("tags", `cropped,${selectedPreset}`);
 
       const uploadRes = await fetch(inWorkspace("/upload"), {
         method: "POST",
@@ -190,30 +194,11 @@ export default function ImageCropperModal({
 
       if (!uploadRes.ok) throw new Error("Upload failed");
       const uploadData = await uploadRes.json();
+      if (!uploadData.mediaId) throw new Error("Catalog registration failed");
       const uploadedUrl = uploadData.url;
 
-      // Register asset
-      const mediaRes = await fetch(inWorkspace("/media"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: fileName,
-          url: uploadedUrl,
-          type: "image",
-          size: blob.size,
-          width,
-          height,
-          aspectRatio: selectedPreset,
-          folder: "Thumbnails",
-          tags: `cropped,${selectedPreset}`,
-        }),
-      });
-
-      if (!mediaRes.ok) throw new Error("Catalog registration failed");
-      const resJson = await mediaRes.json();
-
       toast.success("Cropped asset saved to Media Library!");
-      if (onSavedToLibrary) onSavedToLibrary(resJson.asset || { url: uploadedUrl });
+      if (onSavedToLibrary) onSavedToLibrary({ id: uploadData.mediaId, url: uploadedUrl });
       onClose();
     } catch (err) {
       console.error(err);
@@ -231,6 +216,10 @@ export default function ImageCropperModal({
 
       const formData = new FormData();
       formData.append("file", blob, fileName);
+      // Added to the library by the upload route itself (works on a local http server too).
+      formData.append("folder", "Thumbnails");
+      formData.append("name", fileName);
+      formData.append("tags", `cropped,${selectedPreset}`);
 
       const uploadRes = await fetch(inWorkspace("/upload"), {
         method: "POST",

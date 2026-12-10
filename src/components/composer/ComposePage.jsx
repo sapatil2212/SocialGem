@@ -12,7 +12,7 @@ export default function ComposePage({ withAi = false, date = null }) {
   const [classic, setClassic] = useState(false);
   const saved = useRef(0);
 
-  if (!classic) return <CreateFlow key={date ?? "new"} date={date} onDone={() => router.push("/app")} onClassic={() => setClassic(true)} />;
+  if (!classic) return <CreateFlow key={date ?? "new"} date={date} onDone={() => router.push("/calendar")} onClassic={() => setClassic(true)} />;
   return (
     <PostComposerModal
       key={`${withAi}-${date}`}
@@ -26,7 +26,7 @@ export default function ComposePage({ withAi = false, date = null }) {
       onClose={() => {
         const n = saved.current;
         if (n) toast.success(n > 1 ? `${n} posts saved` : "Post saved");
-        router.push("/app");
+        router.push("/calendar");
       }}
     />
   );

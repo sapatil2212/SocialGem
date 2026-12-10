@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Check, Layers, PenLine, Send } from "lucide-react";
+import { ArrowRight, Layers, PenLine, Send } from "lucide-react";
 import HeroStage, { NetworkStrip } from "@/components/site/HeroStage";
 import Showcase from "@/components/site/Showcase";
 import FlowDemo from "@/components/site/FlowDemo";
@@ -9,6 +9,8 @@ import PlatformTable from "@/components/site/PlatformTable";
 import { Button } from "@/components/ui/button";
 import { Faq } from "@/components/ui/accordion";
 import { FAQ } from "@/content/landing";
+import PricingPlans from "@/components/site/PricingPlans";
+import { TRIAL_DAYS } from "@/lib/plans";
 
 export const metadata = {
   title: { absolute: "SocialGem: social media scheduling for small businesses" },
@@ -72,22 +74,16 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="sg-section sg-wrap">
-        <div className="sg-price reveal">
-          <div>
-            <h2>Start free. <em className="accent gradient-text">Decide later.</em></h2>
-            <p className="mt-4 max-w-lg text-base text-muted-ink">Plans are announced at launch, with the limits shown before you pay.</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Button asChild size="lg" className="shimmer"><Link href="/signup">Create your workspace <ArrowRight /></Link></Button>
-              <Button asChild size="lg" variant="outline"><Link href="/pricing">See pricing</Link></Button>
-            </div>
-          </div>
-          <ul className="grid content-center gap-4 text-lg">
-            {["A calendar for the whole week", "Separate workspaces for each brand", "Previews for every version", "No card needed to look around"].map((t) => (
-              <li key={t} className="flex items-center gap-3"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-tint-strong"><Check aria-hidden className="size-4 text-brand-ink" /></span>{t}</li>
-            ))}
-          </ul>
-        </div>
+      <section id="pricing" className="sg-section sg-wrap">
+        <header className="sg-head reveal">
+          <h2>Start free. <em className="accent gradient-text">Pick a plan later.</em></h2>
+          <p>Try everything for {TRIAL_DAYS} days, no card needed. Prices exclude 18% GST, and you can change or cancel any time.</p>
+        </header>
+        <PricingPlans />
+        <p className="mt-8 text-center text-sm text-muted-ink">
+          Every plan includes the AI assistant, insights and the full calendar.{" "}
+          <Link href="/pricing" className="font-medium text-brand-ink underline-offset-4 hover:underline">Compare plans and billing questions</Link>
+        </p>
       </section>
 
       <section className="sg-section sg-wrap sg-faq">

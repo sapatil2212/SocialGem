@@ -19,8 +19,7 @@ export const PATCH = guardWorkspace({ body: rename, limit, roles: ["OWNER", "ADM
 // MuAPI is not told: its disconnect can take every Page on the same Facebook login with it.
 export const DELETE = guardWorkspace({ limit, roles: ["OWNER", "ADMIN"] }, async ({ workspace, params }) => {
   const { accounts } = dataFor(workspace.id);
-  const account = await accounts.get(params.id);
-  if (!account) throw notFound();
-  await accounts.disconnect(account.id);
+  // Already off (another tab did it) is a success, not "Not found".
+  if (!(await accounts.disconnect(params.id)).count && !(await accounts.listAll()).some((a) => a.id === params.id)) throw notFound();
   return { success: true };
 });

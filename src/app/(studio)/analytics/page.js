@@ -5,23 +5,17 @@ import React, { useState, useEffect } from "react";
 import MetricsSummaryCards from "@/components/analytics/MetricsSummaryCards";
 import GrowthChart from "@/components/analytics/GrowthChart";
 import TopPostsTable from "@/components/analytics/TopPostsTable";
-import CustomSelect from "@/components/ui/CustomSelect";
 import PostComposerModal from "@/components/composer/PostComposerModal";
-import { 
-  FiBarChart2, 
-  FiDownload, 
-  FiPlus, 
-  FiRefreshCw, 
-  FiCalendar,
-  FiZap 
-} from "react-icons/fi";
+import { CalendarDays, Download, Plus, RefreshCw } from "lucide-react";
+import { ChoiceMenu, Page, Toolbar, btn } from "@/components/layout/PageKit";
+import { cn } from "@/lib/utils";
 import { toast } from "react-hot-toast";
 
 const DATE_RANGE_OPTIONS = [
-  { value: "7d", label: "Last 7 Days" },
-  { value: "30d", label: "Last 30 Days" },
-  { value: "90d", label: "Last 90 Days" },
-  { value: "365d", label: "Past 12 Months" },
+  { value: "7d", label: "Last 7 days" },
+  { value: "30d", label: "Last 30 days" },
+  { value: "90d", label: "Last 90 days" },
+  { value: "365d", label: "Past 12 months" },
 ];
 
 export default function AnalyticsPage() {
@@ -51,7 +45,9 @@ export default function AnalyticsPage() {
   };
 
   useEffect(() => {
-    fetchAnalytics(range);
+    const t = setTimeout(() => fetchAnalytics(range), 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range]);
 
   const handleExport = () => {
@@ -79,75 +75,30 @@ export default function AnalyticsPage() {
 
   return (
     <>
-      <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
-        {/* Top Header & Range Controls */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-zinc-800">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-[#6d28d9]/10 dark:bg-[#6d28d9]/20 text-[#6d28d9] dark:text-[#a78bfa] border border-[#6d28d9]/20">
-                <FiBarChart2 className="text-base font-bold" />
-              </span>
-              <h1 className="text-lg sm:text-xl font-black text-zinc-900 dark:text-white tracking-tight">
-                Analytics & Performance Hub
-              </h1>
-            </div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-              Cross-platform engagement trends, audience reach velocity, and top-performing content
-            </p>
-          </div>
-
-          {/* Action Toolbar */}
-          <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
-            {/* Custom Date Range Select */}
-            <div className="w-40 sm:w-44 shrink-0">
-              <CustomSelect
-                value={range}
-                onChange={(val) => setRange(val)}
-                options={DATE_RANGE_OPTIONS}
-                icon={FiCalendar}
-                size="sm"
-              />
-            </div>
-
-            {/* Refresh Button */}
-            <button
-              type="button"
-              onClick={() => fetchAnalytics(range)}
-              disabled={loading}
-              className="p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0f0e22] hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer shadow-2xs shrink-0"
-              title="Refresh Analytics"
-            >
-              <FiRefreshCw className={`text-xs ${loading ? "animate-spin text-[#6d28d9]" : ""}`} />
-            </button>
-
-            {/* Export Report */}
-            <button
-              type="button"
-              onClick={handleExport}
-              className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0f0e22] hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs shrink-0"
-            >
-              <FiDownload className="text-xs" />
-              <span>Export</span>
-            </button>
-
-            {/* New Post / Composer Action */}
-            <button
-              type="button"
-              onClick={() => {
-                setComposerInitialPost(null);
-                setComposerWithAi(false);
-                setComposerOpen(true);
-              }}
-              className="px-3.5 py-1.5 rounded-lg bg-[#6d28d9] hover:bg-[#5b1fc0] text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-sm shadow-[#6d28d9]/30 shrink-0"
-            >
-              <FiPlus className="text-xs font-bold" />
-              <span>Schedule Post</span>
-            </button>
-          </div>
-        </div>
-
+      <Page>
         {/* 1. Overview KPI Summary Cards */}
         <MetricsSummaryCards kpis={analyticsData?.kpis} loading={loading} />
+
+        <Toolbar>
+          <ChoiceMenu icon={CalendarDays} label="Date range" value={range} options={DATE_RANGE_OPTIONS} onChange={setRange} />
+          <button type="button" onClick={() => fetchAnalytics(range)} disabled={loading} aria-label="Refresh" title="Refresh" className={btn.icon}>
+            <RefreshCw aria-hidden className={cn("size-4", loading && "animate-spin")} />
+          </button>
+          <button type="button" onClick={handleExport} disabled={!analyticsData} className={btn.secondary}>
+            <Download aria-hidden className="size-4" /> Export
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setComposerInitialPost(null);
+              setComposerWithAi(false);
+              setComposerOpen(true);
+            }}
+            className={cn(btn.primary, "md:ml-auto")}
+          >
+            <Plus aria-hidden className="size-4" /> Schedule post
+          </button>
+        </Toolbar>
 
         {/* 2. Interactive Growth Curve Chart */}
         <GrowthChart series={analyticsData?.growthSeries} loading={loading} />
@@ -158,7 +109,7 @@ export default function AnalyticsPage() {
           onRepurpose={handleRepurposePost}
           loading={loading}
         />
-      </div>
+      </Page>
 
       {/* Composer Modal for Repurposing / Scheduling from Analytics */}
       <PostComposerModal

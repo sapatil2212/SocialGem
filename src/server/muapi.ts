@@ -115,6 +115,55 @@ export async function generateText(prompt: string, system_prompt: string) {
   throw new HttpError(504, "AI_TIMEOUT", "The AI took too long. Please try again.");
 }
 
+/**
+ * Generates one image via MuAPI (flux-schnell, fast tier) and returns it as base64.
+ * 1024×1280 (4:5 portrait) unless a size is given — flux models require multiples of 64.
+ * Polls until the job completes or fails, times out after ~90 s.
+ */
+export async function generateImage(prompt: string, size: { width: number; height: number } = { width: 1024, height: 1280 }): Promise<string> {
+  // flux-schnell = fast tier; good balance of speed and quality for social posts. Sides are multiples of 64.
+  const job = await call("/api/v1/flux-schnell-image", { method: "POST", body: JSON.stringify({ prompt, width: size.width, height: size.height, num_images: 1 }) });
+  const id = job.request_id || job.id;
+  if (typeof id !== "string") throw new HttpError(502, "PROVIDER", "The image service did not start.");
+  for (let i = 0; i < 45; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    // A failed job comes back as HTTP 400 with detail.status = "failed" — catch that before the generic throw.
+    let result: Record<string, unknown> | null;
+    try {
+      result = await call(`/api/v1/predictions/${encodeURIComponent(id)}/result`);
+    } catch (err) {
+      // If the error is a known HttpError it means the poll endpoint itself failed; re-throw.
+      if (err instanceof HttpError) throw err;
+      result = null;
+    }
+    if (!result) continue;
+    const status = String(result.status || "").toLowerCase();
+    if (status === "failed" || status === "cancelled" || status === "error") {
+      throw new HttpError(422, "IMAGE_REFUSED", "MuAPI could not make that image. Try a different description.");
+    }
+    if (status !== "completed" && status !== "succeeded") continue;
+    // Output is typically an array of URL strings: ["https://cdn.muapi.ai/..."]
+    const rawOutput = Array.isArray(result.outputs) ? result.outputs[0] : (result.output ?? null);
+    if (typeof rawOutput === "string" && rawOutput.startsWith("https://")) {
+      const res = await fetch(rawOutput, { signal: AbortSignal.timeout(30_000) });
+      if (!res.ok) throw new HttpError(502, "PROVIDER", "Could not fetch the generated image from MuAPI.");
+      return Buffer.from(await res.arrayBuffer()).toString("base64");
+    }
+    // Fallback: nested object with url or b64_json
+    if (rawOutput && typeof rawOutput === "object") {
+      const o = rawOutput as Record<string, unknown>;
+      if (typeof o.b64_json === "string" && o.b64_json.length > 100) return o.b64_json;
+      if (typeof o.url === "string" && o.url.startsWith("https://")) {
+        const res = await fetch(o.url, { signal: AbortSignal.timeout(30_000) });
+        if (!res.ok) throw new HttpError(502, "PROVIDER", "Could not fetch the generated image from MuAPI.");
+        return Buffer.from(await res.arrayBuffer()).toString("base64");
+      }
+    }
+    throw new HttpError(502, "IMAGE_PROVIDER", "MuAPI completed but did not return an image URL.");
+  }
+  throw new HttpError(504, "AI_TIMEOUT", "Image generation took too long. Please try again.");
+}
+
 // ---- Publishing (used only by the publisher) ----
 
 /** A send either got a request id, or failed. "definite" means MuAPI certainly did not post it. */

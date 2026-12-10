@@ -17,18 +17,33 @@ import {
 import { toast } from "react-hot-toast";
 import CustomSelect from "@/components/ui/CustomSelect";
 
+const isMedia = (f) => f.type.startsWith("image/") || f.type.startsWith("video/");
+const toItems = (files) =>
+  files.map((file) => ({
+    file,
+    id: Math.random().toString(36).slice(2, 9),
+    name: file.name,
+    size: file.size,
+    type: file.type.startsWith("video/") ? "video" : "image",
+    previewUrl: URL.createObjectURL(file),
+    progress: 0,
+    status: "idle", // "idle" | "uploading" | "completed" | "error"
+    errorMessage: "",
+  }));
+
 export default function MediaUploaderModal({
   isOpen,
   onClose,
-  existingFolders = ["All Media", "Thumbnails", "Reels & Shorts", "Campaigns", "Brand Assets"],
+  existingFolders = [],
   currentFolder = "All Media",
   onUploadComplete,
+  initialFiles = [],
 }) {
   const [dragActive, setDragActive] = useState(false);
-  const [selectedFiles, setSelectedFiles] = useState([]);
-  const [targetFolder, setTargetFolder] = useState(
-    currentFolder && currentFolder !== "All Media" ? currentFolder : "Thumbnails"
-  );
+  // Files dropped on the Media page arrive here already picked.
+  const [selectedFiles, setSelectedFiles] = useState(() => toItems(initialFiles.filter(isMedia)));
+  // "All Media" is how the library stores "in no folder".
+  const [targetFolder, setTargetFolder] = useState(currentFolder || "All Media");
   const [newFolderName, setNewFolderName] = useState("");
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const [tagsInput, setTagsInput] = useState("");
@@ -73,19 +88,7 @@ export default function MediaUploaderModal({
       toast.error("Some files were skipped. Only images and videos are supported.");
     }
 
-    const fileObjects = validFiles.map((file) => ({
-      file,
-      id: Math.random().toString(36).slice(2, 9),
-      name: file.name,
-      size: file.size,
-      type: file.type.startsWith("video/") ? "video" : "image",
-      previewUrl: URL.createObjectURL(file),
-      progress: 0,
-      status: "idle", // "idle" | "uploading" | "completed" | "error"
-      errorMessage: "",
-    }));
-
-    setSelectedFiles((prev) => [...prev, ...fileObjects]);
+    setSelectedFiles((prev) => [...prev, ...toItems(validFiles)]);
   };
 
   const removeFile = (id) => {
@@ -100,7 +103,18 @@ export default function MediaUploaderModal({
     if (selectedFiles.length === 0) return;
 
     setUploading(true);
-    const finalFolder = isCreatingFolder && newFolderName.trim() ? newFolderName.trim() : targetFolder;
+    let finalFolder = targetFolder;
+    if (isCreatingFolder && newFolderName.trim()) {
+      // Create the folder first, so its name is checked the same way as on the Media page.
+      const res = await fetch(inWorkspace("/media/folders"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: newFolderName }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok && data.code !== "FOLDER_EXISTS") {
+        toast.error(data.error || "Could not create that folder");
+        setUploading(false);
+        return;
+      }
+      finalFolder = data.folder?.name || newFolderName.trim();
+    }
     let successCount = 0;
 
     for (let i = 0; i < selectedFiles.length; i++) {
@@ -115,6 +129,10 @@ export default function MediaUploaderModal({
       try {
         const formData = new FormData();
         formData.append("file", item.file);
+        // The upload route adds the file to the library itself, so this also works on a local http server.
+        formData.append("folder", finalFolder);
+        formData.append("name", item.name);
+        formData.append("tags", tagsInput);
 
         // Progress simulation tick
         setSelectedFiles((prev) =>
@@ -132,29 +150,8 @@ export default function MediaUploaderModal({
         }
 
         const uploadData = await uploadRes.json();
-        const uploadedUrl = uploadData.url;
 
-        // Register in Media Asset database
-        setSelectedFiles((prev) =>
-          prev.map((f, idx) => (idx === i ? { ...f, progress: 85 } : f))
-        );
-
-        const mediaRes = await fetch(inWorkspace("/media"), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: item.name,
-            url: uploadedUrl,
-            type: item.type,
-            size: item.size,
-            folder: finalFolder,
-            tags: tagsInput,
-          }),
-        });
-
-        if (!mediaRes.ok) {
-          throw new Error("Failed to register media asset in catalog");
-        }
+        if (!uploadData.mediaId) throw new Error("Failed to register media asset in catalog");
 
         setSelectedFiles((prev) =>
           prev.map((f, idx) => (idx === i ? { ...f, status: "completed", progress: 100 } : f))
@@ -289,6 +286,7 @@ export default function MediaUploaderModal({
                       }
                     }}
                     options={[
+                      { value: "All Media", label: "Unfiled" },
                       ...existingFolders
                         .filter((f) => f !== "All Media")
                         .map((folder) => ({ value: folder, label: folder })),

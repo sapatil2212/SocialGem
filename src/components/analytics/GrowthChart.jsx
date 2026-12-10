@@ -7,7 +7,7 @@ import { SiTiktok } from "react-icons/si";
 import { FiTrendingUp, FiActivity, FiLayers } from "react-icons/fi";
 
 const PLATFORM_FILTERS = [
-  { key: "all", name: "All Networks", Icon: FiLayers, color: "text-[#6d28d9]" },
+  { key: "all", name: "All Networks", Icon: FiLayers, color: "text-brand-ink" },
   { key: "youtube", name: "YouTube", Icon: FaYoutube, color: "text-red-500" },
   { key: "tiktok", name: "TikTok", Icon: SiTiktok, color: "text-cyan-400" },
   { key: "instagram", name: "Instagram", Icon: FaInstagram, color: "text-pink-500" },
@@ -105,28 +105,28 @@ export default function GrowthChart({ series = [], loading = false }) {
   const activePoint = hoveredIndex !== null ? coords[hoveredIndex] : null;
 
   return (
-    <div className="p-4 sm:p-5 rounded-xl border border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-[#0f0e22] shadow-xs space-y-4">
+    <div className="p-4 sm:p-5 rounded-2xl border border-hairline bg-card shadow-sm space-y-4">
       {/* Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-zinc-200 dark:border-zinc-800/80">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-hairline">
         <div>
-          <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-            <FiTrendingUp className="text-[#6d28d9] dark:text-[#a78bfa]" />
+          <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+            <FiTrendingUp className="text-brand-ink" />
             <span>Audience Reach & Performance Velocity</span>
           </h3>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+          <p className="text-xs text-muted-ink mt-0.5">
             Cross-platform views, impressions, and engagement trends over time
           </p>
         </div>
 
         {/* Metric Mode Switcher */}
-        <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-900/80 p-1 rounded-lg border border-zinc-200 dark:border-zinc-800 text-xs self-start md:self-auto">
+        <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-900/80 p-1 rounded-lg border border-hairline text-xs self-start md:self-auto">
           <button
             type="button"
             onClick={() => setMetricMode("reach")}
             className={`px-3 py-1 rounded-md font-medium transition-all cursor-pointer ${
               metricMode === "reach"
-                ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-2xs font-bold"
-                : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
+                ? "bg-white dark:bg-zinc-800 text-foreground shadow-2xs font-bold"
+                : "text-muted-ink hover:text-zinc-900 dark:hover:text-white"
             }`}
           >
             Reach & Views
@@ -136,8 +136,8 @@ export default function GrowthChart({ series = [], loading = false }) {
             onClick={() => setMetricMode("engagement")}
             className={`px-3 py-1 rounded-md font-medium transition-all cursor-pointer ${
               metricMode === "engagement"
-                ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-2xs font-bold"
-                : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
+                ? "bg-white dark:bg-zinc-800 text-foreground shadow-2xs font-bold"
+                : "text-muted-ink hover:text-zinc-900 dark:hover:text-white"
             }`}
           >
             Engagement Rate
@@ -147,8 +147,8 @@ export default function GrowthChart({ series = [], loading = false }) {
             onClick={() => setMetricMode("interactions")}
             className={`px-3 py-1 rounded-md font-medium transition-all cursor-pointer ${
               metricMode === "interactions"
-                ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-2xs font-bold"
-                : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
+                ? "bg-white dark:bg-zinc-800 text-foreground shadow-2xs font-bold"
+                : "text-muted-ink hover:text-zinc-900 dark:hover:text-white"
             }`}
           >
             Interactions
@@ -168,8 +168,8 @@ export default function GrowthChart({ series = [], loading = false }) {
               onClick={() => setSelectedPlatform(plat.key)}
               className={`px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer shrink-0 border ${
                 isSelected
-                  ? "bg-[#6d28d9]/10 dark:bg-[#6d28d9]/20 border-[#6d28d9] text-[#6d28d9] dark:text-[#c4b5fd] font-bold shadow-xs"
-                  : "border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-900/40"
+                  ? "bg-brand/10 dark:bg-brand/20 border-brand text-brand-ink dark:text-[#c4b5fd] font-bold shadow-xs"
+                  : "border-hairline text-muted-ink hover:text-zinc-900 dark:hover:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-900/40"
               }`}
             >
               <Icon className={`text-xs ${plat.color}`} />
@@ -301,26 +301,26 @@ export default function GrowthChart({ series = [], loading = false }) {
         {/* Floating Tooltip Box */}
         {activePoint && (
           <div
-            className="absolute z-30 pointer-events-none bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 shadow-xl text-xs space-y-1.5 transition-all duration-75"
+            className="absolute z-30 pointer-events-none bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md p-3 rounded-lg border border-hairline shadow-xl text-xs space-y-1.5 transition-all duration-75"
             style={{
               left: `${(activePoint.x / width) * 100}%`,
               top: "10%",
               transform: activePoint.x > width * 0.65 ? "translateX(-105%)" : "translateX(10%)",
             }}
           >
-            <div className="font-bold text-zinc-900 dark:text-white flex items-center justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-1">
+            <div className="font-bold text-foreground flex items-center justify-between gap-4 border-b border-hairline pb-1">
               <span>{activePoint.item.fullDate || activePoint.item.date}</span>
-              <span className="text-[11px] font-mono text-[#6d28d9] dark:text-[#a78bfa] font-black">
+              <span className="text-[11px] font-mono text-brand-ink font-black">
                 {metricMode === "engagement"
                   ? `${activePoint.val.toFixed(2)}% Eng.`
                   : `${activePoint.val.toLocaleString()} ${metricMode === "reach" ? "Views" : "Interactions"}`}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-zinc-600 dark:text-zinc-400 pt-0.5">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-muted-ink pt-0.5">
               <div>
                 <span className="text-zinc-400">Total Reach:</span>{" "}
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                <span className="font-semibold text-foreground">
                   {(activePoint.item.reach || 0).toLocaleString()}
                 </span>
               </div>
@@ -332,7 +332,7 @@ export default function GrowthChart({ series = [], loading = false }) {
               </div>
               <div>
                 <span className="text-zinc-400">Interactions:</span>{" "}
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                <span className="font-semibold text-foreground">
                   {(activePoint.item.interactions || 0).toLocaleString()}
                 </span>
               </div>
@@ -359,11 +359,11 @@ export default function GrowthChart({ series = [], loading = false }) {
         {/* Empty state overlay when all points are zero */}
         {allZero && !loading && (
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none bg-white/40 dark:bg-[#0f0e22]/40 backdrop-blur-[1px]">
-            <div className="px-4 py-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 shadow-md text-center max-w-sm">
-              <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+            <div className="px-4 py-2.5 rounded-lg border border-hairline bg-white/90 dark:bg-zinc-900/90 shadow-md text-center max-w-sm">
+              <p className="text-xs font-semibold text-foreground">
                 No activity recorded for this period
               </p>
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+              <p className="text-[11px] text-muted-ink mt-0.5">
                 Scheduled and published posts will plot real-time views and engagement velocity here.
               </p>
             </div>

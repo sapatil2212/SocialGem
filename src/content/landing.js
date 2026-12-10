@@ -45,5 +45,5 @@ export const FAQ = [
   ["Which kind of Instagram account do I need?", "A Business or Creator account. You can switch inside the Instagram app."],
   ["Can I post Instagram carousels?", "Not yet. One photo to the feed, or one video as a Reel. You will see this before you schedule, not after."],
   ["Is X available?", "Not yet. X, LinkedIn, Threads and Pinterest come once each customer can connect their own account safely."],
-  ["What will it cost?", "Plans will be monthly, with a set number of channels and posts. Prices come at launch, after a 14-day free trial."],
+  ["What will it cost?", "After a free 7-day trial with 3 AI image posts, Starter is ₹1,199 a month for 10 AI posts and 3 social profiles. Growth is ₹2,499 for 30 posts with video, and Pro is ₹3,499 for 60. Prices exclude 18% GST. Change or cancel any time."],
 ];

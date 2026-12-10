@@ -14,7 +14,7 @@
   font-size: 1rem;
   line-height: 1.6;
 }
-.sg-wrap { width: min(1080px, 100% - 48px); margin-inline: auto; }
+.sg-wrap { width: min(1320px, 100% - 40px); margin-inline: auto; }
 .sg :is(h1, h2) { font-weight: 600; letter-spacing: -0.035em; text-wrap: balance; }
 .sg h1 { font-size: clamp(2.15rem, 4.6vw, 3.75rem); line-height: 1.05; }
 .sg h2 { font-size: clamp(1.6rem, 2.7vw, 2.25rem); line-height: 1.12; }
@@ -289,7 +289,8 @@
 @media (prefers-reduced-motion: reduce) { .sg-letter:hover { translate: none; } }
 
 /* Hero stage */
-.sg-stage { position: relative; overflow: hidden; background: #0d0b2b; color: #fff; isolation: isolate; }
+/* The platform table also has a small .sg-stage label; its corners and padding must not reach the hero. */
+section.sg-stage { position: relative; overflow: hidden; background: #0d0b2b; color: #fff; isolation: isolate; border-radius: 0; padding: 0; font-size: inherit; }
 .sg-stage h1 { max-width: 14em; }
 .sg-stage h1 em { display: inline-block; padding-bottom: 0.12em; }
 .sg-prism { background: linear-gradient(95deg, #4de3ff, #b79bff 48%, #ff7cc8); background-clip: text; color: transparent; }
@@ -392,8 +393,9 @@
 /* Hero copy: bigger type, tighter rhythm */
 .sg-stage h1.sg-hero-title { max-width: 16em; font-size: clamp(40px, 6.2vw, 80px); line-height: 1.02; }
 .sg-hero-lead { max-width: 780px; margin-top: 18px; font-size: clamp(17px, 1.7vw, 22px); line-height: 1.55; }
-.sg-hero-cta { margin-top: 26px; }
-.sg-hero-cta > a { min-height: 54px; padding-inline: 28px; font-size: 17px; }
+/* The hero is a grid whose rows stretch; keep the buttons at their own height. */
+.sg-hero-cta { margin-top: 26px; align-self: center; align-items: center; }
+.sg-hero-cta > a { min-height: 44px; padding-inline: 22px; font-size: 15px; }
 .sg-hero-points { margin-top: 18px; column-gap: 28px; row-gap: 8px; font-size: 16px; }
 .sg-hero-points li { display: flex; align-items: center; gap: 8px; }
 .sg-hero-points svg { width: 18px; height: 18px; }

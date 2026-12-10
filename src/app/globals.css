@@ -144,3 +144,8 @@
 .scrollbar-subtle::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-thumb-hover);
 }
+
+/* Log in and sign up: compact fields. */
+.sg-auth input:not([type="checkbox"]):not([type="radio"]) { min-height: 2.25rem; font-size: 0.875rem; }
+.sg-auth label { font-size: 0.8125rem; }
+.sg-auth form { gap: 0.875rem; }

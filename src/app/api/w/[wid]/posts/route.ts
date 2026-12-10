@@ -1,6 +1,8 @@
 import { dataFor, toPlatform } from "@/server/data";
 import { guardWorkspace, HttpError } from "@/server/guard";
 import { enabledPlatforms, mediaProblem, platformKey } from "@/server/muapi";
+import { chargeAiPosts } from "@/server/credits";
+import { requirePosting } from "@/server/plan";
 import { nudgePublisher } from "@/server/publisher";
 import { createPost } from "@/server/schemas";
 
@@ -44,6 +46,13 @@ export const POST = guardWorkspace({ body: createPost, limit: { name: "post-crea
       },
     };
   });
+
+  // The plan's monthly posts per channel, and whether the trial is still on.
+  if (!draft) {
+    await requirePosting(workspace.id, targets.map((t) => ({ accountId: t.socialAccountId, at: scheduledAt! })));
+    // An AI-made picture uses one of the plan's AI posts when it is scheduled, once.
+    await chargeAiPosts(workspace.id, user.id, targets.map((t) => t.mediaUrl));
+  }
 
   const posts = await data.posts.create({
     createdById: user.id, requestKey: body.requestKey, title: body.title, caption: body.description, mediaUrl: body.mediaUrl,

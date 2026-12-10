@@ -6,20 +6,25 @@ import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { Dialog, DropdownMenu } from "radix-ui";
 import { MotionConfig, motion } from "motion/react";
-import { Bot, CalendarDays, ChartNoAxesColumn, ChevronsUpDown, CircleHelp, CreditCard, Image as ImageIcon, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Share2, Sparkles, SquarePen, X } from "lucide-react";
+import { Bot, CalendarDays, ChartNoAxesColumn, ChevronDown, CornerDownLeft, CreditCard, Image as ImageIcon, LayoutDashboard, LogOut, Menu, Palette as PaletteIcon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Share2, Sparkles, SquarePen, UploadCloud, UserRound, X } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 import WorkspaceSwitcher from "@/components/layout/WorkspaceSwitcher";
 import Logo, { Mark } from "@/components/site/Logo";
 import { cn } from "@/lib/utils";
+import AiUsageMeter from "@/components/layout/AiUsageMeter";
+import NotificationBell from "@/components/layout/NotificationBell";
+import WelcomeModal from "@/components/layout/WelcomeModal";
 
 const GROUPS = [
   {
     name: "Workspace",
     items: [
-      { name: "Calendar", path: "/app", Icon: CalendarDays, hint: "Plan and schedule your posts" },
+      { name: "Overview", path: "/overview", Icon: LayoutDashboard, hint: "How your workspace is doing" },
+      { name: "Calendar", path: "/calendar", Icon: CalendarDays, hint: "Plan and schedule your posts" },
       { name: "Create post", path: "/compose", Icon: SquarePen, hint: "Write, preview and schedule a post" },
       { name: "Analytics", path: "/analytics", Icon: ChartNoAxesColumn, hint: "See how posts are doing" },
       { name: "AI studio", path: "/studio", Icon: Sparkles, hint: "Brand, research, plans and posts" },
+      { name: "Design studio", path: "/design", Icon: PaletteIcon, hint: "AI designs with your real logo and products" },
       { name: "AI agent", path: "/agents", Icon: Bot, hint: "Draft ideas and captions" },
     ],
   },
@@ -34,8 +39,7 @@ const GROUPS = [
     name: "Account",
     items: [
       { name: "Account settings", path: "/account", Icon: Settings, hint: "Your profile and ways to log in" },
-      { name: "Pricing", path: "/pricing", Icon: CreditCard, hint: "Plans and limits" },
-      { name: "Help", path: "/help", Icon: CircleHelp, hint: "Answers to common questions" },
+      { name: "Plans & billing", path: "/billing", Icon: CreditCard, hint: "Your plan, payments and invoices" },
     ],
   },
 ];
@@ -70,36 +74,31 @@ function writeCollapsed(value) {
 const iconButton = "grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-hairline bg-card text-muted-ink transition-colors hover:border-brand/40 hover:text-foreground";
 
 function Avatar({ user, className }) {
-  if (user?.image) return <img src={user.image} alt="" referrerPolicy="no-referrer" className={cn("size-9 rounded-xl object-cover", className)} />;
+  if (user?.image) return <img src={user.image} alt="" referrerPolicy="no-referrer" className={cn("size-9 shrink-0 rounded-xl object-cover", className)} />;
   return <span aria-hidden className={cn("gradient-brand grid size-9 shrink-0 place-items-center rounded-xl text-sm font-semibold", className)}>{(user?.name || user?.email || "U").charAt(0).toUpperCase()}</span>;
 }
 
-function UserMenu({ user, compact }) {
+/** Top-right profile button: who is signed in, profile settings and sign out. */
+function ProfileMenu({ user }) {
   const item = "flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-3 text-sm outline-none data-[highlighted]:bg-tint";
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger aria-label="Your account" className={cn("flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-hairline bg-background p-2 text-left transition-colors hover:border-brand/40", compact && "justify-center border-transparent bg-transparent p-0")}>
-        <Avatar user={user} />
-        {!compact && (
-          <>
-            <span className="min-w-0 flex-1">
+      <DropdownMenu.Trigger aria-label="Your profile" title={user?.email || undefined} className="flex cursor-pointer items-center gap-1.5 rounded-full border border-hairline bg-card p-0.5 pr-1.5 transition-colors hover:border-brand/40 data-[state=open]:border-brand focus-visible:!outline-none">
+        <Avatar user={user} className="size-8 rounded-full" />
+        <ChevronDown aria-hidden className="size-3.5 text-muted-ink" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="end" sideOffset={8} className="brand brand-themed z-[60] w-64 rounded-2xl border border-hairline !bg-card p-1.5 shadow-xl data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95 motion-reduce:animate-none">
+          <div className="flex items-center gap-3 border-b border-hairline px-2.5 pt-1.5 pb-3">
+            <Avatar user={user} className="size-10 rounded-full" />
+            <span className="min-w-0">
               <b className="block truncate text-sm font-semibold">{user?.name || "Your account"}</b>
               <span className="block truncate text-xs text-muted-ink">{user?.email}</span>
             </span>
-            <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-muted-ink" />
-          </>
-        )}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content side="top" align="start" sideOffset={8} className="brand brand-themed z-[60] w-60 rounded-2xl border border-hairline !bg-card p-1.5 shadow-xl">
-          <div className="border-b border-hairline px-3 pt-1.5 pb-2.5">
-            <b className="block truncate text-sm font-semibold">{user?.name || "Your account"}</b>
-            <span className="block truncate text-xs text-muted-ink">{user?.email}</span>
           </div>
-          <DropdownMenu.Item asChild className={cn(item, "mt-1.5")}><Link href="/account"><Settings className="size-4" /> Account settings</Link></DropdownMenu.Item>
-          <DropdownMenu.Item asChild className={item}><Link href="/integrations"><Share2 className="size-4" /> Connected channels</Link></DropdownMenu.Item>
-          <DropdownMenu.Item asChild className={item}><Link href="/help"><CircleHelp className="size-4" /> Help centre</Link></DropdownMenu.Item>
-          <DropdownMenu.Item className={cn(item, "text-destructive")} onSelect={() => signOut({ callbackUrl: "/login" })}><LogOut className="size-4" /> Log out</DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={cn(item, "mt-1.5")}><Link href="/account"><UserRound className="size-4" /> Profile settings</Link></DropdownMenu.Item>
+          <DropdownMenu.Separator className="my-1 h-px bg-hairline" />
+          <DropdownMenu.Item className={cn(item, "text-destructive")} onSelect={() => signOut({ callbackUrl: "/login" })}><LogOut className="size-4" /> Sign out</DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -133,11 +132,18 @@ function Palette({ open, onOpenChange, onAi }) {
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
   const list = useRef(null);
+  const go = (path) => () => router.push(path);
   const actions = [
-    { name: "Write with AI", hint: "Start from an idea", Icon: Sparkles, run: onAi },
-    ...ALL.map((i) => ({ ...i, run: () => router.push(i.path) })),
+    { name: "Create post", hint: "Write and schedule", Icon: Plus, run: go("/compose"), group: "Actions" },
+    { name: "Write with AI", hint: "Start from an idea", Icon: Sparkles, run: onAi, group: "Actions" },
+    { name: "Upload media", hint: "Photos and videos", Icon: UploadCloud, run: go("/media"), group: "Actions" },
+    { name: "Connect a channel", hint: "Facebook, Instagram and more", Icon: Share2, run: go("/integrations"), group: "Actions" },
+    ...ALL.filter((i) => i.path !== "/compose").map((i) => ({ ...i, run: go(i.path), group: "Pages" })),
+    { name: "Profile settings", hint: "Photo, password, login", Icon: UserRound, run: go("/account"), group: "Account" },
+    { name: "Sign out", hint: "End this session", Icon: LogOut, run: () => signOut({ callbackUrl: "/login" }), group: "Account" },
   ];
-  const found = actions.filter((a) => `${a.name} ${a.hint}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const q = query.trim().toLowerCase();
+  const found = actions.filter((a) => `${a.name} ${a.hint}`.toLowerCase().includes(q));
   const change = (next) => {
     setQuery("");
     setAt(0);
@@ -149,16 +155,16 @@ function Palette({ open, onOpenChange, onAi }) {
   };
   const move = (to) => {
     setAt(to);
-    list.current?.children[to]?.scrollIntoView({ block: "nearest" });
+    list.current?.querySelector(`#sg-cmd-${to}`)?.scrollIntoView({ block: "nearest" });
   };
   return (
     <Dialog.Root open={open} onOpenChange={change}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-[#080718]/55 backdrop-blur-sm" />
-        <Dialog.Content aria-describedby={undefined} className="brand brand-themed fixed top-[14vh] left-1/2 z-[71] w-[min(560px,92vw)] -translate-x-1/2 overflow-hidden rounded-2xl border border-hairline !bg-card shadow-2xl">
+        <Dialog.Overlay className="fixed inset-0 z-[70] bg-[#080718]/55 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in motion-reduce:animate-none" />
+        <Dialog.Content aria-describedby={undefined} className="brand brand-themed fixed top-[12vh] left-1/2 z-[71] w-[min(600px,92vw)] -translate-x-1/2 overflow-hidden rounded-2xl border border-hairline !bg-card shadow-2xl data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95 motion-reduce:animate-none">
           <Dialog.Title className="sr-only">Search and commands</Dialog.Title>
           <div className="flex items-center gap-3 border-b border-hairline px-4">
-            <Search aria-hidden className="size-5 text-muted-ink" />
+            <Search aria-hidden className="size-5 shrink-0 text-brand-ink" />
             <input
               role="combobox"
               aria-expanded="true"
@@ -166,8 +172,8 @@ function Palette({ open, onOpenChange, onAi }) {
               aria-activedescendant={found[at] ? `sg-cmd-${at}` : undefined}
               aria-label="Search pages and actions"
               value={query}
-              placeholder="Search pages and actions"
-              className="min-h-14 flex-1 bg-transparent outline-none placeholder:text-muted-ink"
+              placeholder="Search pages and actions…"
+              className="min-h-14 flex-1 bg-transparent text-[15px] !outline-none placeholder:text-muted-ink"
               onChange={(e) => {
                 setQuery(e.target.value);
                 setAt(0);
@@ -182,16 +188,36 @@ function Palette({ open, onOpenChange, onAi }) {
                 }
               }}
             />
+            {query ? (
+              <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="grid size-7 cursor-pointer place-items-center rounded-md text-muted-ink hover:bg-tint"><X aria-hidden className="size-4" /></button>
+            ) : (
+              <kbd className="rounded-md border border-hairline px-1.5 py-0.5 font-sans text-[11px] text-muted-ink">Esc</kbd>
+            )}
           </div>
-          <div id="sg-palette" role="listbox" aria-label="Results" ref={list} className="max-h-80 overflow-y-auto p-2">
+          <div id="sg-palette" role="listbox" aria-label="Results" ref={list} className="max-h-[min(420px,60vh)] overflow-y-auto p-2">
             {found.map((action, i) => (
-              <div key={action.name} id={`sg-cmd-${i}`} role="option" aria-selected={i === at} onPointerMove={() => setAt(i)} onClick={() => run(action)} className={cn("flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3", i === at && "bg-tint-strong")}>
-                <action.Icon aria-hidden className="size-4 text-brand-ink" />
-                <span className="text-sm font-medium">{action.name}</span>
-                <span className="ml-auto text-xs text-muted-ink">{action.hint}</span>
+              <div key={`${action.group}-${action.name}`}>
+                {(i === 0 || found[i - 1].group !== action.group) && <p className="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-ink uppercase">{action.group}</p>}
+                <div id={`sg-cmd-${i}`} role="option" aria-selected={i === at} onPointerMove={() => setAt(i)} onClick={() => run(action)} className={cn("flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 transition-colors", i === at && "bg-tint-strong")}>
+                  <span aria-hidden className={cn("grid size-8 shrink-0 place-items-center rounded-lg", i === at ? "bg-brand text-white" : "bg-tint text-brand-ink")}><action.Icon className="size-4" /></span>
+                  <span className="text-sm font-medium">{action.name}</span>
+                  <span className="ml-auto truncate pl-3 text-xs text-muted-ink">{action.hint}</span>
+                  {i === at && <CornerDownLeft aria-hidden className="size-3.5 shrink-0 text-brand-ink" />}
+                </div>
               </div>
             ))}
-            {!found.length && <p className="px-3 py-8 text-center text-sm text-muted-ink">Nothing matches that search.</p>}
+            {!found.length && (
+              <div className="grid justify-items-center gap-2 px-3 py-10 text-center">
+                <Search aria-hidden className="size-6 text-muted-ink" />
+                <p className="text-sm font-medium">Nothing matches &ldquo;{query}&rdquo;</p>
+                <p className="text-xs text-muted-ink">Try a page name, like Media or Calendar.</p>
+              </div>
+            )}
+          </div>
+          <div className="flex items-center gap-4 border-t border-hairline bg-tint/40 px-4 py-2 text-[11px] text-muted-ink">
+            <span className="flex items-center gap-1"><kbd className="rounded border border-hairline bg-card px-1 font-sans">↑</kbd><kbd className="rounded border border-hairline bg-card px-1 font-sans">↓</kbd> to move</span>
+            <span className="flex items-center gap-1"><kbd className="rounded border border-hairline bg-card px-1 font-sans">Enter</kbd> to open</span>
+            <span className="ml-auto flex items-center gap-1"><kbd className="rounded border border-hairline bg-card px-1 font-sans">Ctrl K</kbd> anywhere</span>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -228,16 +254,16 @@ export default function AppShell({ children }) {
         <a href="#workspace" className="absolute -left-[999px] z-[80] rounded-lg bg-card px-4 py-2 focus:top-3 focus:left-3">Skip to content</a>
         <aside className={cn("hidden shrink-0 flex-col border-r border-hairline bg-card transition-[width] duration-300 motion-reduce:transition-none lg:flex", collapsed ? "w-[72px]" : "w-[232px]")}>
           <div className={cn("flex h-[62px] shrink-0 items-center px-3.5", collapsed ? "justify-center" : "justify-between")}>
-            {collapsed ? <Link href="/app" aria-label="SocialGem dashboard"><Mark className="size-11" /></Link> : <Link href="/app" aria-label="SocialGem dashboard"><Logo tone="auto" className="h-10" /></Link>}
+            {collapsed ? <Link href="/overview" aria-label="SocialGem dashboard"><Mark className="size-11" /></Link> : <Link href="/overview" aria-label="SocialGem dashboard"><Logo tone="auto" className="h-10" /></Link>}
             {!collapsed && <button type="button" onClick={() => writeCollapsed(true)} aria-label="Collapse sidebar" className="grid size-9 cursor-pointer place-items-center rounded-lg text-muted-ink hover:bg-tint"><PanelLeftClose className="size-[1.1rem]" /></button>}
           </div>
           <div className={cn("flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3.5 pb-4", collapsed && "px-3")}>
             {!collapsed && <WorkspaceSwitcher />}
             <Nav pathname={pathname} compact={collapsed} id="side" />
           </div>
-          <div className={cn("grid shrink-0 gap-3 border-t border-hairline p-3", collapsed && "justify-items-center px-3")}>
+          <div className={cn("grid shrink-0 grid-cols-[minmax(0,1fr)] gap-3 border-t border-hairline p-3", collapsed && "justify-items-center px-3")}>
             {collapsed && <button type="button" onClick={() => writeCollapsed(false)} aria-label="Expand sidebar" className="grid size-10 cursor-pointer place-items-center rounded-lg text-muted-ink hover:bg-tint"><PanelLeftOpen className="size-[1.1rem]" /></button>}
-            <UserMenu user={session?.user} compact={collapsed} />
+            <AiUsageMeter compact={collapsed} />
           </div>
         </aside>
 
@@ -248,17 +274,18 @@ export default function AppShell({ children }) {
               <h1 className="truncate !text-base !leading-tight !tracking-tight">{page.name}</h1>
               <p className="hidden truncate text-xs text-muted-ink sm:block">{page.hint}</p>
             </div>
-            <button type="button" onClick={() => setPalette(true)} aria-label="Search" aria-keyshortcuts="Control+K Meta+K" className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-lg border border-hairline bg-background px-3 text-sm text-muted-ink hover:border-brand/40 xl:w-56">
-              <Search aria-hidden className="size-4" /><span className="hidden xl:inline">Search</span><kbd className="ml-auto hidden rounded-md border border-hairline px-1.5 font-sans text-xs xl:inline">Ctrl K</kbd>
+            <button type="button" onClick={() => setPalette(true)} aria-label="Search" aria-keyshortcuts="Control+K Meta+K" className="group flex min-h-9 cursor-pointer items-center gap-2.5 rounded-full bg-tint/70 px-3 text-sm text-muted-ink transition-colors hover:bg-tint-strong hover:text-foreground focus-visible:!outline-none whitespace-nowrap max-md:size-9 max-md:justify-center max-md:px-0 md:w-44 xl:w-72">
+              <Search aria-hidden className="size-4 shrink-0 group-hover:text-brand-ink" /><span className="hidden md:inline xl:hidden">Search</span><span className="hidden xl:inline">Search pages and actions</span><kbd className="ml-auto hidden rounded-md bg-card px-1.5 py-0.5 font-sans text-[11px] shadow-sm md:inline">Ctrl K</kbd>
             </button>
-            <ThemeToggle className="!size-9 !rounded-lg !border-hairline !bg-card" />
-            <button type="button" onClick={() => compose(true)} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-brand/30 bg-tint px-3 text-sm font-medium text-brand-ink hover:border-brand"><Sparkles aria-hidden className="size-4" /><span className="max-sm:sr-only">Write with AI</span></button>
+            <NotificationBell />
+            <ThemeToggle />
+            <ProfileMenu user={session?.user} />
           </header>
           <main id="workspace" tabIndex={-1} className="sg-app-main min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-20 outline-none lg:pb-0">{children}</main>
         </div>
 
         <nav aria-label="Quick" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-hairline bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
-          {[byPath("/app"), byPath("/analytics")].map((i) => <Tab key={i.path} item={i} on={isActive(pathname, i.path)} />)}
+          {[byPath("/overview"), byPath("/calendar")].map((i) => <Tab key={i.path} item={i} on={isActive(pathname, i.path)} />)}
           <button type="button" onClick={() => compose(false)} aria-label="Create post" className="grid min-h-16 cursor-pointer place-items-center"><span className="gradient-brand grid size-12 place-items-center rounded-2xl"><Plus className="size-6" /></span></button>
           {[byPath("/integrations"), byPath("/media")].map((i) => <Tab key={i.path} item={i} on={isActive(pathname, i.path)} />)}
         </nav>
@@ -271,11 +298,12 @@ export default function AppShell({ children }) {
               <div className="flex items-center justify-between"><Logo tone="auto" className="h-12" /><Dialog.Close aria-label="Close navigation" className="grid size-11 cursor-pointer place-items-center rounded-lg"><X className="size-5" /></Dialog.Close></div>
               <WorkspaceSwitcher />
               <Nav pathname={pathname} id="drawer" onGo={() => setDrawer(false)} />
-              <div className="mt-auto"><UserMenu user={session?.user} /></div>
+              <div className="mt-auto"><AiUsageMeter /></div>
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>
         <Palette open={palette} onOpenChange={setPalette} onAi={() => compose(true)} />
+        <WelcomeModal />
       </div>
     </MotionConfig>
   );

@@ -85,7 +85,7 @@ async function send(t: Target): Promise<Result> {
       return { kind: "published", url: out.url, postId: out.id };
     }
     if (t.platform === "LINKEDIN") {
-      const out = await sendToLinkedIn(t.workspaceId, account.id, text || title);
+      const out = await sendToLinkedIn(t.workspaceId, account.id, text || title, media);
       return { kind: "published", url: out.url, postId: out.id };
     }
     if (t.platform === "PINTEREST") {

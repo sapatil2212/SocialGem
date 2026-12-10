@@ -77,7 +77,11 @@ export const xProvider: DirectProvider = {
     return readTokens(await call("/oauth2/token", { form: { grant_type: "authorization_code", code, redirect_uri: c.callback, code_verifier: verifier, client_id: c.clientId } }), 7200);
   },
   async refresh(refresh) {
-    return readTokens(await call("/oauth2/token", { form: { grant_type: "refresh_token", refresh_token: refresh, client_id: xConfig().clientId } }), 7200);
+    const data = await call("/oauth2/token", { form: { grant_type: "refresh_token", refresh_token: refresh, client_id: xConfig().clientId } }).catch((error) => {
+      // A used or revoked refresh token comes back as a plain 400, not a 401.
+      throw error instanceof HttpError && /token was invalid/i.test(error.message) ? signedOut("X") : error;
+    });
+    return readTokens(data, 7200);
   },
   async me(access) {
     const { data } = await call("/users/me?user.fields=profile_image_url", { token: access });

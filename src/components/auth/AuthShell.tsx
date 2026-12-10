@@ -91,7 +91,7 @@ export default function AuthShell({ children }: { children: ReactNode }) {
         <main className="flex flex-col px-6 py-8 sm:px-14">
           <Link href="/" className="w-fit lg:invisible" aria-label="SocialGem home"><Logo /></Link>
           <motion.div
-            className="m-auto w-full max-w-[350px] py-8"
+            className="sg-auth m-auto w-full max-w-sm py-8"
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease: EASE }}

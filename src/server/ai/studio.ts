@@ -6,9 +6,12 @@ import { dataFor, toPlatform } from "../data";
 import { HttpError, isUniqueClash, notFound } from "../errors";
 import { enabledPlatforms, platformKey, VIDEO_ONLY } from "../muapi";
 import { PLATFORM_KEYS } from "../schemas";
+import { chargeAiPosts, withAiPost } from "../credits";
+import { requirePosting } from "../plan";
 import type { CurrentWorkspace } from "../workspaces";
 import { askJson, askWeb, claudeReady, host, monthlyLimit, spentThisMonth, type Actor } from "./client";
-import { geminiReady, IMAGE_USD, makeImage } from "./images";
+import { geminiReady, imageReady, IMAGE_USD, makeImage } from "./images";
+import { keepExtras } from "../creative/brand-context";
 import { brandShape, CAPTION_MAX, planShape, researchShape, tidyBrand, tidyTags, writeShape, type Brand, type Research } from "./shapes";
 
 const json = (value: unknown) => value as Prisma.InputJsonValue;
@@ -50,7 +53,7 @@ const showJob = (j: AiJob) => ({ id: j.id, kind: j.kind, status: j.status, step:
 /** One job at a time per workspace. The unique key settles two clicks at once. */
 export async function startJob(workspace: CurrentWorkspace, userId: string, input: JobInput) {
   if (!claudeReady() && input.kind !== "images") throw new HttpError(503, "AI_NOT_SET", "Add ANTHROPIC_API_KEY on the server to use this.");
-  if (input.kind === "images" && !geminiReady()) throw new HttpError(503, "AI_NOT_SET", "Add GEMINI_API_KEY on the server to make images.");
+  if (input.kind === "images" && !imageReady()) throw new HttpError(503, "AI_NOT_SET", "Add GEMINI_API_KEY or MUAPI_API_KEY on the server to make images.");
   if (input.kind === "brand" && !input.website && !input.about) throw new HttpError(400, "INVALID", "Add a website or describe the business.");
   if (input.kind !== "brand" && !(await prisma.brandProfile.findUnique({ where: { workspaceId: workspace.id }, select: { approvedAt: true } }))?.approvedAt) throw new HttpError(409, "BRAND_FIRST", "Review and approve your brand guidelines first.");
   if (input.kind === "plan") {
@@ -140,7 +143,9 @@ async function brandJob({ actor, workspace, step }: Run, input: Extract<JobInput
     brandShape
   );
   await step("Saving");
-  const saved = { website: input.website || null, data: json(tidyBrand(data)), sources: json(sources), approvedAt: null };
+  // Contact details and other fields the person typed in the Design studio are kept.
+  const before = await prisma.brandProfile.findUnique({ where: { workspaceId: workspace.id }, select: { data: true } });
+  const saved = { website: input.website || null, data: json(keepExtras(tidyBrand(data), before?.data)), sources: json(sources), approvedAt: null };
   await prisma.brandProfile.upsert({ where: { workspaceId: workspace.id }, create: { workspaceId: workspace.id, ...saved }, update: saved });
   return "Brand guidelines are ready to review";
 }
@@ -252,13 +257,13 @@ async function imagesJob({ actor, workspace, step }: Run, input: Extract<JobInpu
     await step(`Making image ${n + 1} of ${ideas.length}`);
     try {
       const colours = brand.colors.slice(0, 4).map((c) => `${c.name} ${c.hex}`).join(", ");
-      const image = await makeImage(actor, `${idea.imagePrompt || idea.topic}\nStyle: ${brand.imageStyle}\nAccent colours: ${colours || "natural"}.\nNo text, letters, numbers, logos or watermarks.`.slice(0, 3000));
-      const media = await prisma.mediaAsset.create({ data: { workspaceId: workspace.id, objectKey: image.objectKey, sourceUrl: image.url, name: idea.topic.slice(0, 180) || "AI image", mimeType: "image/jpeg", sizeBytes: image.bytes, width: image.width, height: image.height, folder: "AI images", tags: "ai", status: "READY" } });
+      const image = await withAiPost(actor, "image", () => makeImage(actor, `${idea.imagePrompt || idea.topic}\nStyle: ${brand.imageStyle}\nAccent colours: ${colours || "natural"}.\nNo text, letters, numbers, logos or watermarks.`.slice(0, 3000)));
+      const media = await prisma.mediaAsset.create({ data: { workspaceId: workspace.id, objectKey: image.objectKey, sourceUrl: image.url, name: idea.topic.slice(0, 180) || "AI image", mimeType: "image/jpeg", sizeBytes: image.bytes, width: image.width, height: image.height, folder: "AI images", tags: "ai", aiKind: "image", status: "READY" } });
       done += (await prisma.contentIdea.updateMany({ where: { workspaceId: workspace.id, id: idea.id, status: { not: "SCHEDULED" } }, data: { mediaId: media.id } })).count;
     } catch (error) {
       if (!(error instanceof HttpError)) throw error;
       last = error;
-      // A refused picture is skipped. Anything else would fail for the rest too.
+      // A refused picture is skipped. Anything else (a plan limit too) would fail for the rest.
       if (error.code !== "IMAGE_REFUSED" && error.code !== "IMAGE_SHAPE") break;
     }
   }
@@ -279,7 +284,7 @@ export async function studioState(workspace: CurrentWorkspace) {
     spentThisMonth(workspace.id),
   ]);
   return {
-    ready: { claude: claudeReady(), gemini: geminiReady() },
+    ready: { claude: claudeReady(), gemini: geminiReady(), image: imageReady() },
     platforms: platformList(),
     today: localDay(new Date(), workspace.timezone),
     tomorrow: localDay(new Date(Date.now() + 86_400_000), workspace.timezone),
@@ -294,7 +299,8 @@ export async function studioState(workspace: CurrentWorkspace) {
 }
 
 export async function saveBrand(workspaceId: string, data: Brand) {
-  const { count } = await prisma.brandProfile.updateMany({ where: { workspaceId }, data: { data: json(data), approvedAt: new Date() } });
+  const before = await prisma.brandProfile.findUnique({ where: { workspaceId }, select: { data: true } });
+  const { count } = await prisma.brandProfile.updateMany({ where: { workspaceId }, data: { data: json(keepExtras(data, before?.data)), approvedAt: new Date() } });
   if (!count) throw notFound();
   return { approved: true };
 }
@@ -382,6 +388,8 @@ export async function approveAndSchedule(workspace: CurrentWorkspace, userId: st
       continue;
     }
     try {
+      await requirePosting(workspace.id, platforms.map((p) => ({ accountId: account(p)!.id, at: idea.scheduledAt })));
+      await chargeAiPosts(workspace.id, userId, [mediaUrl]);
       const rows = await data.posts.create({
         createdById: userId, requestKey: `idea-${idea.id}`, title: idea.topic.slice(0, 120), caption: captions[platforms[0]], mediaUrl, tag: null, scheduledAt: idea.scheduledAt, draft: false,
         targets: platforms.map((p) => ({ platform: p, socialAccountId: account(p)!.id, caption: captions[p], mediaUrl, options: { hashtags: idea.hashtags ?? "" } })),
@@ -389,9 +397,11 @@ export async function approveAndSchedule(workspace: CurrentWorkspace, userId: st
       await prisma.contentIdea.updateMany({ where: { workspaceId: workspace.id, id: idea.id }, data: { postId: rows[0]?.postId ?? null } });
       scheduled++;
     } catch (error) {
-      await prisma.contentIdea.updateMany({ where: { workspaceId: workspace.id, id: idea.id, postId: null }, data: { status: "READY", error: "Scheduling did not finish. Please try again." } });
+      // A plan limit says what to do; anything else is our fault.
+      const reason = error instanceof HttpError && error.status === 402 ? error.message : "Scheduling did not finish. Please try again.";
+      await prisma.contentIdea.updateMany({ where: { workspaceId: workspace.id, id: idea.id, postId: null }, data: { status: "READY", error: reason } });
       if (!(error instanceof HttpError)) console.error("[studio]", (error as Error).name, (error as { code?: string }).code ?? "");
-      problems.push({ id: idea.id, topic: idea.topic, reason: "Scheduling did not finish. Please try again." });
+      problems.push({ id: idea.id, topic: idea.topic, reason });
     }
   }
   return { scheduled, problems };

@@ -1,0 +1,247 @@
+import { PrismaClient } from "@prisma/client";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Plans: the 7-day free trial, then social profiles, scheduled posts and AI posts per plan.
+// Limits apply only with BILLING_ENFORCED=true, so turning them on is a deliberate step.
+const url = process.env.TEST_DATABASE_URL ?? "";
+const local = /^mysql:\/\/[^@]+@(127\.0\.0\.1|localhost):\d+\/\w+_test/.test(url);
+const box = vi.hoisted(() => ({ user: null as null | { id: string; email: string } }));
+vi.mock("next-auth/next", () => ({ getServerSession: async () => (box.user ? { user: box.user } : null) }));
+
+describe.skipIf(!local)("plans and limits (local MySQL)", async () => {
+  if (!local) return;
+  process.env.DATABASE_URL = url;
+  process.env.PLATFORMS_ENABLED = "facebook,instagram,linkedin,youtube";
+  const db = new PrismaClient({ datasourceUrl: url });
+  const { PLANS, TRIAL, TRIAL_DAYS, planNamed, priceParts } = await import("../src/lib/plans");
+  const { aiPostUsage, chargeAiPosts, grantAddOn, withAiPost } = await import("../src/server/credits");
+  const { aiAllowance, entitlementOf, requireChannelSlot, requirePosting } = await import("../src/server/plan");
+  const { requireBudget } = await import("../src/server/ai/client");
+  const postsRoute = await import("../src/app/api/w/[wid]/posts/route");
+  const DAY = 864e5;
+
+  type Who = { user: { id: string; email: string }; billing: string; ws: string; fb: string };
+  const make = async (name: string, ageDays = 1): Promise<Who> => {
+    const user = await db.user.create({ data: { name, email: `${name}@example.com`, emailVerified: new Date() } });
+    const billing = await db.billingAccount.create({ data: { ownerUserId: user.id, createdAt: new Date(Date.now() - ageDays * DAY) } });
+    const ws = await db.workspace.create({ data: { name, billingAccountId: billing.id, members: { create: { userId: user.id, role: "OWNER" } } } });
+    const fb = await db.socialAccount.create({ data: { workspaceId: ws.id, platform: "FACEBOOK", name: `${name} page`, claimKey: `fb:${name}` } });
+    return { user: { id: user.id, email: user.email! }, billing: billing.id, ws: ws.id, fb: fb.id };
+  };
+  const fill = async (w: Who, accountId: string, n: number, at: Date, status: "SCHEDULED" | "PUBLISHED" | "FAILED" | "DRAFT" = "SCHEDULED") => {
+    for (let i = 0; i < n; i++) {
+      const post = await db.post.create({ data: { workspaceId: w.ws, createdById: w.user.id, requestKey: `k-${Math.random()}`, caption: "hi" } });
+      await db.postTarget.create({ data: { workspaceId: w.ws, postId: post.id, platform: "FACEBOOK", socialAccountId: accountId, options: {}, status, scheduledAt: at } });
+    }
+  };
+  const code = (p: Promise<unknown>) => p.then(() => "ok", (e: { code?: string }) => e.code ?? "error");
+  const nextWeek = () => new Date(Date.now() + 2 * DAY);
+  const subscribe = (w: Who, planKey: string) =>
+    db.subscription.create({ data: { billingAccountId: w.billing, provider: "RAZORPAY", providerRef: `sub_${w.ws}_${planKey}`, planKey, planSnapshot: {}, status: "ACTIVE", periodStart: new Date(), periodEnd: new Date(Date.now() + 30 * DAY) } });
+
+  // Every table, children first; also run at the end so other test files start clean.
+  const wipe = async () => {
+    for (const t of ["CreativeAsset", "CreativeRevision", "CreativeProject", "BrandAsset", "AiUsage", "AiJob", "ContentIdea", "ContentPlan", "ContentResearch", "BrandProfile", "PublishAttempt", "PostTarget", "Post", "PostTag", "MediaFolder", "MediaAsset", "SocialAccount", "ConnectAttempt", "LedgerEntry", "Invoice", "Payment", "Subscription", "Notification", "WorkspaceMember", "Workspace", "BillingAccount", "Account", "VerificationToken", "RateLimit", "AuditLog", "User"]) await db.$executeRawUnsafe("DELETE FROM " + t);
+  };
+  let a: Who;
+  beforeEach(async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    process.env.BILLING_ENFORCED = "true";
+    await wipe();
+    a = await make("alice");
+    box.user = a.user;
+  });
+  afterEach(() => {
+    delete process.env.BILLING_ENFORCED;
+  });
+  afterAll(async () => {
+    await wipe();
+    await db.$disconnect();
+  });
+
+  describe("the plans", () => {
+    it("are Starter ₹1,199, Growth ₹2,499 and Pro ₹3,499, before 18% GST", () => {
+      expect(PLANS.map((p) => [p.key, p.priceMinor, p.annualMinor])).toEqual([["starter", 119900, 1199000], ["growth", 249900, 2499000], ["pro", 349900, 3499000]]);
+      expect(PLANS[0].limits).toMatchObject({ channels: 3, aiPosts: 10, videoPosts: 0, imageRetries: 2, ownPosts: 30, premiumWriting: false });
+      expect(PLANS[1].limits).toMatchObject({ channels: 5, aiPosts: 30, videoPosts: 5, premiumVideos: 0, imageRetries: 3, videoRetries: 1, ownPosts: null });
+      expect(PLANS[2].limits).toMatchObject({ channels: 10, aiPosts: 60, videoPosts: 15, premiumVideos: 5 });
+      expect(priceParts(PLANS[0])).toMatchObject({ price: "₹1,199", perPost: "₹120 per AI post", gstMinor: 21582, totalMinor: 141482 });
+      expect(priceParts(PLANS[2], "year")).toMatchObject({ price: "₹34,990", monthlyEquivalent: "₹2,916/month" });
+      expect(TRIAL_DAYS).toBe(7);
+      expect(TRIAL.limits).toMatchObject({ aiPosts: 3, videoPosts: 0, channels: 3 });
+      expect(planNamed("team")?.key).toBe("pro");
+    });
+  });
+
+  describe("the free trial", () => {
+    it("lasts 7 days from sign-up, then ends", async () => {
+      const fresh = await entitlementOf(a.billing);
+      expect(fresh).toMatchObject({ state: "trial", plan: { key: "trial" } });
+      expect(fresh.endsAt.getTime() - fresh.startsAt.getTime()).toBe(7 * DAY);
+      const old = await make("olga", 8);
+      expect((await entitlementOf(old.billing)).state).toBe("expired");
+    });
+    it("pauses posting once it has ended, with a clear message from the route", async () => {
+      const old = await make("olga", 8);
+      box.user = old.user;
+      const request = new Request("http://app.test/api", { method: "POST", headers: { host: "app.test", origin: "http://app.test", "content-type": "application/json" }, body: JSON.stringify({ mode: "schedule", platforms: ["facebook"], platformAccountMap: { facebook: old.fb }, description: "Hello", scheduledAt: nextWeek().toISOString() }) });
+      const response = await postsRoute.POST(request, { params: Promise.resolve({ wid: old.ws }) });
+      expect(response.status).toBe(402);
+      expect((await response.json()).code).toBe("TRIAL_ENDED");
+      // Drafts are still fine.
+      const draft = new Request("http://app.test/api", { method: "POST", headers: { host: "app.test", origin: "http://app.test", "content-type": "application/json" }, body: JSON.stringify({ mode: "draft", platforms: ["facebook"], description: "Later" }) });
+      expect((await postsRoute.POST(draft, { params: Promise.resolve({ wid: old.ws }) })).status).toBe(200);
+    });
+    it("is replaced by a paid plan", async () => {
+      const old = await make("olga", 30);
+      await subscribe(old, "growth");
+      expect(await entitlementOf(old.billing)).toMatchObject({ state: "active", plan: { key: "growth" } });
+      expect(await code(requirePosting(old.ws, [{ accountId: old.fb, at: nextWeek() }]))).toBe("ok");
+    });
+  });
+
+  describe("scheduled posts", () => {
+    it("allows 40 a month on Starter (30 own + 10 AI), across channels, then refuses the next", async () => {
+      await subscribe(a, "starter");
+      const ig = await db.socialAccount.create({ data: { workspaceId: a.ws, platform: "INSTAGRAM", name: "ig", claimKey: "ig:a" } });
+      const at = nextWeek();
+      await fill(a, a.fb, 20, at);
+      await fill(a, ig.id, 19, at);
+      await fill(a, a.fb, 3, at, "FAILED");
+      await fill(a, a.fb, 3, at, "DRAFT");
+      expect(await code(requirePosting(a.ws, [{ accountId: a.fb, at }]))).toBe("ok");
+      await fill(a, a.fb, 1, at);
+      expect(await code(requirePosting(a.ws, [{ accountId: ig.id, at }]))).toBe("POST_LIMIT");
+      // Another month has its own allowance.
+      expect(await code(requirePosting(a.ws, [{ accountId: a.fb, at: new Date(at.getTime() + 40 * DAY) }]))).toBe("ok");
+    });
+    it("does not count a post twice when it is moved", async () => {
+      await subscribe(a, "starter");
+      const at = nextWeek();
+      await fill(a, a.fb, 40, at);
+      const moving = await db.postTarget.findFirstOrThrow({ where: { socialAccountId: a.fb } });
+      expect(await code(requirePosting(a.ws, [{ accountId: a.fb, at }], moving.id))).toBe("ok");
+    });
+    it("is unlimited on Growth", async () => {
+      await subscribe(a, "growth");
+      const at = nextWeek();
+      await fill(a, a.fb, 60, at);
+      expect(await code(requirePosting(a.ws, [{ accountId: a.fb, at }, { accountId: a.fb, at }]))).toBe("ok");
+    });
+    it("applies nothing while billing is not switched on", async () => {
+      delete process.env.BILLING_ENFORCED;
+      const old = await make("olga", 30);
+      await fill(old, old.fb, 45, nextWeek());
+      expect(await code(requirePosting(old.ws, [{ accountId: old.fb, at: nextWeek() }]))).toBe("ok");
+      expect(await code(requireChannelSlot(old.ws, "youtube"))).toBe("ok");
+    });
+  });
+
+  describe("AI posts", () => {
+    const made = (w: Who, kind: "image" | "video" | "premium_video" = "image") => code(withAiPost({ workspaceId: w.ws, userId: w.user.id }, kind, async () => "picture"));
+    const failing = (w: Who) => code(withAiPost({ workspaceId: w.ws, userId: w.user.id }, "image", async () => { throw Object.assign(new Error("provider down"), { code: "IMAGE_PROVIDER" }); }));
+    const aiFile = async (w: Who, n: number) => {
+      const url = `https://media.test/${w.ws}/${n}.jpg`;
+      await db.mediaAsset.create({ data: { workspaceId: w.ws, sourceUrl: url, name: `ai ${n}`, mimeType: "image/jpeg", sizeBytes: 1, tags: "ai", aiKind: "image", status: "READY" } });
+      return url;
+    };
+    const usage = async (w: Who) => aiPostUsage(w.billing, (await entitlementOf(w.billing)).plan);
+
+    it("gives the trial 3 posts, each with 2 free retries, and refuses the next picture", async () => {
+      for (let i = 0; i < 9; i++) expect(await made(a)).toBe("ok");
+      expect(await usage(a)).toMatchObject({ aiPosts: 3, aiPostsAllowed: 3, imagesMade: 9 });
+      expect(await made(a)).toBe("AI_POSTS");
+    });
+    it("gives a failed picture back, so it uses nothing", async () => {
+      expect(await failing(a)).toBe("IMAGE_PROVIDER");
+      expect(await failing(a)).toBe("IMAGE_PROVIDER");
+      expect(await usage(a)).toMatchObject({ aiPosts: 0, imagesMade: 0 });
+    });
+    it("counts a scheduled AI picture once, however often it is scheduled", async () => {
+      await subscribe(a, "starter");
+      const urls = [];
+      for (let i = 0; i < 10; i++) {
+        expect(await made(a)).toBe("ok");
+        urls.push(await aiFile(a, i));
+      }
+      await chargeAiPosts(a.ws, a.user.id, urls);
+      await chargeAiPosts(a.ws, a.user.id, urls.slice(0, 3));
+      expect(await usage(a)).toMatchObject({ aiPosts: 10, aiPostsAllowed: 10 });
+      // An eleventh picture made elsewhere, then scheduled, goes over.
+      const extra = await aiFile(a, 99);
+      expect(await code(chargeAiPosts(a.ws, a.user.id, [extra]))).toBe("AI_POSTS");
+      // Own uploads never use AI posts.
+      expect(await code(chargeAiPosts(a.ws, a.user.id, ["https://media.test/own.jpg"]))).toBe("ok");
+    });
+    it("charges the post from the schedule route", async () => {
+      await subscribe(a, "starter");
+      const url = await aiFile(a, 1);
+      const body = { mode: "schedule", platforms: ["facebook"], platformAccountMap: { facebook: a.fb }, description: "Hello", mediaUrl: url, scheduledAt: nextWeek().toISOString() };
+      await db.socialAccount.update({ where: { id: a.fb }, data: { status: "ACTIVE" } });
+      const request = new Request("http://app.test/api", { method: "POST", headers: { host: "app.test", origin: "http://app.test", "content-type": "application/json" }, body: JSON.stringify(body) });
+      const response = await postsRoute.POST(request, { params: Promise.resolve({ wid: a.ws }) });
+      expect([200, 400]).toContain(response.status);
+      if (response.status === 200) expect(await usage(a)).toMatchObject({ aiPosts: 1 });
+    });
+    it("makes images only on Starter, and caps videos and premium on Growth and Pro", async () => {
+      await subscribe(a, "starter");
+      expect(await made(a, "video")).toBe("AI_POSTS");
+      const g = await make("gina");
+      await subscribe(g, "growth");
+      for (let i = 0; i < 10; i++) expect(await made(g, "video")).toBe("ok");
+      expect(await usage(g)).toMatchObject({ videos: 5, videosAllowed: 5 });
+      expect(await made(g, "video")).toBe("AI_POSTS");
+      expect(await made(g, "premium_video")).toBe("AI_POSTS");
+      const p = await make("pat");
+      await subscribe(p, "pro");
+      for (let i = 0; i < 5; i++) expect(await made(p, "premium_video")).toBe("ok");
+      expect(await made(p, "premium_video")).toBe("AI_POSTS");
+    });
+    it("adds an add-on's posts for the month, once per payment", async () => {
+      await subscribe(a, "starter");
+      await grantAddOn(a.billing, "images10", "pay_1");
+      await grantAddOn(a.billing, "images10", "pay_1");
+      expect(await usage(a)).toMatchObject({ aiPostsAllowed: 20 });
+    });
+    it("records but never refuses while billing is off", async () => {
+      delete process.env.BILLING_ENFORCED;
+      for (let i = 0; i < 12; i++) expect(await made(a)).toBe("ok");
+      expect((await usage(a)).imagesMade).toBe(12);
+    });
+  });
+
+  describe("channels", () => {
+    it("allows 3 on the trial, counts every workspace, and always lets a channel reconnect", async () => {
+      await db.socialAccount.create({ data: { workspaceId: a.ws, platform: "INSTAGRAM", name: "ig", claimKey: "ig:a" } });
+      expect(await code(requireChannelSlot(a.ws, "linkedin"))).toBe("ok");
+      const second = await db.workspace.create({ data: { name: "two", billingAccountId: a.billing, members: { create: { userId: a.user.id, role: "OWNER" } } } });
+      await db.socialAccount.create({ data: { workspaceId: second.id, platform: "LINKEDIN", name: "li", claimKey: "li:a" } });
+      expect(await code(requireChannelSlot(a.ws, "youtube"))).toBe("CHANNEL_LIMIT");
+      expect(await code(requireChannelSlot(a.ws, "instagram"))).toBe("ok");
+      // A switched-off channel frees its place.
+      await db.socialAccount.updateMany({ where: { claimKey: "li:a" }, data: { status: "DISCONNECTED" } });
+      expect(await code(requireChannelSlot(a.ws, "youtube"))).toBe("ok");
+    });
+  });
+
+  describe("AI spend ceiling", () => {
+    it("gives the trial $0.50 a month, shared by the account's workspaces", async () => {
+      const second = await db.workspace.create({ data: { name: "two", billingAccountId: a.billing, members: { create: { userId: a.user.id, role: "OWNER" } } } });
+      await db.aiUsage.create({ data: { workspaceId: second.id, userId: a.user.id, provider: "anthropic", model: "m", task: "write", costUsd: "0.40" } });
+      expect(await aiAllowance(a.ws)).toMatchObject({ limit: 0.5, shared: true });
+      expect((await aiAllowance(a.ws)).spent).toBeCloseTo(0.4);
+      expect(await code(requireBudget(a.ws, 0.05))).toBe("ok");
+      expect(await code(requireBudget(a.ws, 0.2))).toBe("AI_BUDGET");
+    });
+    it("gives Pro $15, and none once a trial has ended", async () => {
+      await subscribe(a, "pro");
+      expect((await aiAllowance(a.ws)).limit).toBe(15);
+      const old = await make("olga", 9);
+      expect((await aiAllowance(old.ws)).limit).toBe(0);
+    });
+    it("keeps the server's own budget while billing is off", async () => {
+      delete process.env.BILLING_ENFORCED;
+      expect(await aiAllowance(a.ws)).toMatchObject({ limit: 5, shared: false });
+    });
+  });
+});

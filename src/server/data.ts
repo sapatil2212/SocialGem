@@ -58,7 +58,7 @@ function showMedia(m: MediaAsset) {
   };
 }
 
-type MediaInput = { name: string; url: string; type?: string; size?: number | null; width?: number | null; height?: number | null; folder?: string; tags?: string };
+type MediaInput = { name: string; url: string; type?: string; size?: number | null; width?: number | null; height?: number | null; folder?: string; tags?: string; objectKey?: string; mimeType?: string };
 type TargetInput = { platform: string; socialAccountId: string | null; caption: string | null; mediaUrl: string; options: TargetOptions };
 type NewPost = { createdById: string; requestKey?: string; title: string; caption: string; mediaUrl: string; tag: { name: string; color: string } | null; scheduledAt: Date | null; draft: boolean; targets: TargetInput[] };
 
@@ -162,7 +162,7 @@ export function dataFor(workspaceId: string) {
         showMedia(
           await prisma.mediaAsset.create({
             data: {
-              workspaceId, sourceUrl: input.url, name: input.name, mimeType: input.type === "video" ? "video/mp4" : "image/jpeg", sizeBytes: input.size ?? 0,
+              workspaceId, sourceUrl: input.url, objectKey: input.objectKey ?? null, name: input.name, mimeType: input.mimeType ?? (input.type === "video" ? "video/mp4" : "image/jpeg"), sizeBytes: input.size ?? 0,
               width: input.width, height: input.height, folder: input.folder, tags: input.tags, status: "READY",
             },
           })

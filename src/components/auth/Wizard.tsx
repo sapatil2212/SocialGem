@@ -206,7 +206,7 @@ function Steps({ storageKey }: { storageKey: string }) {
                 <div className="text-center">
                   <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 18 }} className="mx-auto mb-8 grid size-20 place-items-center rounded-full bg-tint-strong text-brand-ink"><Check aria-hidden className="size-9" /></motion.span>
                   <Panel title={`${workspace?.name} is ready`} text="Your workspace is saved. Next, connect your channels and plan your first post.">
-                    <Button asChild size="lg"><Link href="/app">Open the calendar <ArrowRight /></Link></Button>
+                    <Button asChild size="lg"><Link href="/calendar">Open the calendar <ArrowRight /></Link></Button>
                   </Panel>
                 </div>
               ) : panels[step]}

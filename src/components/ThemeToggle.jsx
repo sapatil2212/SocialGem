@@ -2,7 +2,8 @@
 
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
-import { FiSun, FiMoon } from "react-icons/fi";
+import { Moon, Sun } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export default function ThemeToggle({ className = "" }) {
   const { resolvedTheme, setTheme } = useTheme();
@@ -12,9 +13,16 @@ export default function ThemeToggle({ className = "" }) {
     setMounted(true);
   }, []);
 
+  // Render an identical-sized skeleton so layout doesn't shift on mount.
   if (!mounted) {
     return (
-      <div className={`w-8 h-8 rounded-lg bg-zinc-200/50 dark:bg-[#2a2746] animate-pulse ${className}`} />
+      <div
+        aria-hidden
+        className={cn(
+          "size-9 rounded-lg border border-hairline bg-card animate-pulse",
+          className
+        )}
+      />
     );
   }
 
@@ -24,18 +32,18 @@ export default function ThemeToggle({ className = "" }) {
     <button
       type="button"
       onClick={() => setTheme(isDark ? "light" : "dark")}
-      className={`relative w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer border ${
-        isDark
-          ? "bg-[#1c1938] hover:bg-[#262525] border-[#302c52] text-amber-300"
-          : "bg-white hover:bg-zinc-100 border-zinc-200 text-amber-500 shadow-xs"
-      } ${className}`}
+      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
       title={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      aria-label="Toggle theme"
+      className={cn(
+        // Identical size and shape to every other icon button in the header.
+        "grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-hairline bg-card text-muted-ink transition-colors hover:border-brand/40 hover:text-foreground focus-visible:!outline-none",
+        className
+      )}
     >
       {isDark ? (
-        <FiSun className="w-4 h-4 transition-transform hover:rotate-45" />
+        <Sun aria-hidden className="size-[1.1rem] transition-transform hover:rotate-45 motion-reduce:transition-none" />
       ) : (
-        <FiMoon className="w-4 h-4 transition-transform hover:-rotate-12 text-slate-700" />
+        <Moon aria-hidden className="size-[1.1rem] transition-transform hover:-rotate-12 motion-reduce:transition-none" />
       )}
     </button>
   );

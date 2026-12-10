@@ -175,6 +175,7 @@ model Workspace {
   connects         ConnectAttempt[]
   posts            Post[]
   media            MediaAsset[]
+  mediaFolders     MediaFolder[]
   tags             PostTag[]
   notifications    Notification[]
   brand            BrandProfile?
@@ -183,6 +184,10 @@ model Workspace {
   aiJobs           AiJob[]
   aiUsage          AiUsage[]
   ideas            ContentIdea[]
+  brandAssets      BrandAsset[]
+  creatives        CreativeProject[]
+  creativeRevisions CreativeRevision[]
+  creativeAssets   CreativeAsset[]
 
   @@index([billingAccountId])
 }
@@ -260,6 +265,8 @@ model MediaAsset {
   height      Int?
   durationMs  Int?
   codec       String?       @db.VarChar(40)
+  /** Set when an AI made this file: image | video | premium_video. Scheduling it uses an AI post. */
+  aiKind      String?       @db.VarChar(20)
   folder      String        @default("All Media") @db.VarChar(60)
   tags        String?       @db.VarChar(300)
   status      MediaStatus   @default(PENDING)
@@ -270,9 +277,23 @@ model MediaAsset {
   posts       Post[]
   targets     PostTarget[]
   ideas       ContentIdea[]
+  brandAssets BrandAsset[]
+  creativeAssets CreativeAsset[]
 
   @@unique([workspaceId, id])
   @@index([workspaceId, createdAt])
+}
+
+// A named folder in the media library. Files point at it by name (MediaAsset.folder),
+// so a folder can exist while empty. Names are unique per workspace, ignoring case.
+model MediaFolder {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String    @db.VarChar(60)
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, name])
 }
 
 model PostTag {
@@ -452,6 +473,8 @@ model LedgerEntry {
   type             LedgerType
   amount           Int
   periodKey        String         @db.VarChar(40)
+  /** For AI posts: image | video | premium_video. */
+  kind             String?        @db.VarChar(20)
   idempotencyKey   String         @unique
   targetId         String?
   reason           String?
@@ -648,4 +671,105 @@ model AiUsage {
 
   @@index([workspaceId, createdAt])
   @@index([createdAt])
+}
+
+// ---- AI creative engine (docs/CREATIVE_ENGINE_PLAN.md) ----
+// Every row names its workspace, and every link is scoped by it in the database itself.
+
+// The brand kit's real files: logos, product photos and reference designs. Never redrawn.
+model BrandAsset {
+  id            String       @id @default(cuid())
+  workspaceId   String
+  mediaId       String
+  kind          String       @db.VarChar(20) // logo | logo_light | product | reference
+  name          String       @db.VarChar(120)
+  notes         String       @default("") @db.VarChar(500)
+  sortOrder     Int          @default(0)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  workspace     Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  media         MediaAsset   @relation(fields: [workspaceId, mediaId], references: [workspaceId, id], onDelete: Restrict, map: "BrandAsset_media_fkey")
+
+  @@unique([workspaceId, mediaId, kind])
+  @@index([workspaceId, kind, sortOrder])
+}
+
+// One design. Its versions are revisions; undo and redo move currentRevisionId.
+model CreativeProject {
+  id                String             @id @default(cuid())
+  workspaceId       String
+  userId            String
+  title             String             @db.VarChar(120)
+  format            String             @db.VarChar(30)
+  width             Int
+  height            Int
+  // briefing | question | content | designing | ready | failed
+  status            String             @default("briefing") @db.VarChar(20)
+  /** What the person asked for: request, language, attached files and their roles, variations, engine. */
+  inputs            Json
+  brief             Json?
+  /** The words, as approved by the person before any picture is made. */
+  content           Json?
+  question          String?            @db.VarChar(300)
+  error             String?            @db.VarChar(300)
+  jobId             String?
+  currentRevisionId String?
+  headRevisionId    String?
+  coverUrl          String?            @db.VarChar(2083)
+  requestKey        String?            @db.VarChar(60)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  workspace         Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  revisions         CreativeRevision[]
+  assets            CreativeAsset[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, requestKey])
+  @@index([workspaceId, updatedAt])
+}
+
+// A full snapshot: the brief, the approved words and the layer spec, kept separately.
+model CreativeRevision {
+  id          String          @id @default(cuid())
+  workspaceId String
+  projectId   String
+  parentId    String?
+  number      Int
+  source      String          @db.VarChar(20) // generate | edit | manual | qa_fix
+  instruction String          @default("") @db.VarChar(2000)
+  brief       Json
+  content     Json
+  spec        Json
+  renderUrl   String?         @db.VarChar(2083)
+  qa          Json?
+  createdById String
+  createdAt   DateTime        @default(now())
+  workspace   Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project     CreativeProject @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade, map: "CreativeRevision_project_fkey")
+
+  @@unique([workspaceId, id])
+  @@unique([projectId, number])
+  @@index([workspaceId, projectId, createdAt])
+}
+
+// An image a design uses, and how it may be used: preserved as is, or only as inspiration.
+model CreativeAsset {
+  id            String          @id @default(cuid())
+  workspaceId   String
+  projectId     String
+  mediaId       String
+  role          String          @db.VarChar(30) // background | product | logo | image | reference_style | reference_layout | edit_source
+  preserve      Boolean         @default(false)
+  provider      String?         @db.VarChar(20)
+  model         String?         @db.VarChar(60)
+  prompt        String?         @db.Text
+  costUsd       Decimal?        @db.Decimal(12, 6)
+  createdAt     DateTime        @default(now())
+  workspace     Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project       CreativeProject @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade, map: "CreativeAsset_project_fkey")
+  media         MediaAsset      @relation(fields: [workspaceId, mediaId], references: [workspaceId, id], onDelete: Restrict, map: "CreativeAsset_media_fkey")
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, projectId])
+  @@index([workspaceId, mediaId])
 }

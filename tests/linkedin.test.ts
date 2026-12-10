@@ -1,4 +1,8 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PrismaClient } from "@prisma/client";
+import sharp from "sharp";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Real MySQL, on this computer only, with a stand-in for LinkedIn. Anything else is refused.
@@ -22,6 +26,7 @@ describe.skipIf(!local)("LinkedIn connections (local MySQL, stand-in LinkedIn)",
   process.env.LINKEDIN_CALLBACK_URL = "http://localhost:3000/api/social/linkedin/callback";
   process.env.MUAPI_API_KEY = "fake-test-key";
   process.env.MUAPI_BASE_URL = "http://127.0.0.1:9";
+  process.env.STORAGE_PATH = mkdtempSync(join(tmpdir(), "sg-li-"));
   const db = new PrismaClient({ datasourceUrl: url });
   const { createWorkspace, membership } = await import("../src/server/workspaces");
   const { finishDirectConnect, startConnect, syncAccounts, directAccessToken, sendToLinkedIn } = await import("../src/server/accounts");
@@ -33,7 +38,12 @@ describe.skipIf(!local)("LinkedIn connections (local MySQL, stand-in LinkedIn)",
   let calls: { url: string; init?: RequestInit }[];
   // API versions LinkedIn says are not active (retired, or not released yet).
   const inactive = new Set<string>();
-  const { versionsToTry, resetLinkedInVersion } = await import("../src/server/linkedin");
+  const { versionsToTry, resetLinkedInVersion, setLinkedInVideoWait } = await import("../src/server/linkedin");
+  const { storeBytes } = await import("../src/server/storage");
+  setLinkedInVideoWait(1);
+  // Uploaded parts, by upload address, and how many status checks before a video is ready.
+  let uploads: Map<string, number>;
+  let videoChecks: number;
 
   async function seed(name: string): Promise<W> {
     const user = await db.user.create({ data: { email: `${name}@example.com` } });
@@ -50,12 +60,29 @@ describe.skipIf(!local)("LinkedIn connections (local MySQL, stand-in LinkedIn)",
     a = await seed("a");
     b = await seed("b");
     calls = [];
+    uploads = new Map();
+    videoChecks = 0;
     inactive.clear();
     resetLinkedInVersion();
     vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
       calls.push({ url: String(input), init });
       const u = new URL(String(input));
       if (u.hostname === "127.0.0.1") return reply(200, []); // MuAPI: holds no accounts
+      if (u.hostname === "upload.example.com") {
+        uploads.set(u.pathname, (init?.body as Uint8Array).byteLength);
+        return new Response(null, { status: 201, headers: { etag: `etag${u.pathname}` } });
+      }
+      if (u.pathname === "/rest/images" && u.searchParams.get("action") === "initializeUpload") return reply(200, { value: { uploadUrl: "https://upload.example.com/img", image: "urn:li:image:I1" } });
+      if (u.pathname === "/rest/videos" && u.searchParams.get("action") === "initializeUpload") {
+        const size = JSON.parse(String(init!.body)).initializeUploadRequest.fileSizeBytes;
+        const half = Math.floor(size / 2);
+        return reply(200, { value: { video: "urn:li:video:V1", uploadToken: "tok", uploadInstructions: [
+          { uploadUrl: "https://upload.example.com/p1", firstByte: 0, lastByte: half - 1 },
+          { uploadUrl: "https://upload.example.com/p2", firstByte: half, lastByte: size - 1 },
+        ] } });
+      }
+      if (u.pathname === "/rest/videos" && u.searchParams.get("action") === "finalizeUpload") return reply(200, {});
+      if (u.pathname.startsWith("/rest/videos/")) return reply(200, { status: ++videoChecks < 3 ? "PROCESSING" : "AVAILABLE" });
       if (u.pathname === "/oauth/v2/accessToken") return reply(200, { access_token: "li-access", expires_in: 5_184_000, scope: "openid,profile,w_member_social" });
       if (u.pathname === "/v2/userinfo") return reply(200, { sub: "abc123", name: "Asha Patil", picture: "https://media.licdn.com/a.jpg" });
       if (u.pathname === "/rest/posts") {
@@ -156,5 +183,43 @@ describe.skipIf(!local)("LinkedIn connections (local MySQL, stand-in LinkedIn)",
     // Every version refused: a clear failure, never "might have posted".
     for (const v of versionsToTry()) inactive.add(v);
     await expect(sendToLinkedIn(a.id, account.id, "Nope")).rejects.toMatchObject({ code: "VERSION", status: 400 });
+  });
+
+  it("uploads the post's picture and attaches it", async () => {
+    await finishDirectConnect("linkedin", a.userId, (await begin(a)).state, "code");
+    const account = await db.socialAccount.findFirstOrThrow({ where: { platform: "LINKEDIN" } });
+    // A WebP picture, which LinkedIn does not take, is turned into a JPG first.
+    const webp = await sharp({ create: { width: 40, height: 30, channels: 3, background: { r: 200, g: 50, b: 50 } } }).webp().toBuffer();
+    const name = await storeBytes(webp, "webp");
+    expect((await sendToLinkedIn(a.id, account.id, "Fresh bread", `https://socialgem.online/m/${name}`)).id).toBe("urn:li:share:999");
+    const put = calls.find((c) => c.url === "https://upload.example.com/img")!;
+    expect((put.init!.headers as Record<string, string>)["Content-Type"]).toBe("image/jpeg");
+    expect((put.init!.headers as Record<string, string>).Authorization).toBe("Bearer li-access");
+    const init = calls.find((c) => c.url.includes("/rest/images"))!;
+    expect(JSON.parse(String(init.init!.body))).toEqual({ initializeUploadRequest: { owner: "urn:li:person:abc123" } });
+    const post = JSON.parse(String(calls.find((c) => c.url.endsWith("/rest/posts"))!.init!.body));
+    expect(post.content).toEqual({ media: { id: "urn:li:image:I1" } });
+  });
+
+  it("uploads a video in the parts LinkedIn asks for, waits for it, then posts", async () => {
+    await finishDirectConnect("linkedin", a.userId, (await begin(a)).state, "code");
+    const account = await db.socialAccount.findFirstOrThrow({ where: { platform: "LINKEDIN" } });
+    const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypisom"), Buffer.alloc(1000, 7)]);
+    const name = await storeBytes(mp4, "mp4");
+    await sendToLinkedIn(a.id, account.id, "Behind the scenes", `https://socialgem.online/m/${name}`);
+    expect(uploads.get("/p1")! + uploads.get("/p2")!).toBe(mp4.length);
+    const finalize = JSON.parse(String(calls.find((c) => c.url.includes("finalizeUpload"))!.init!.body));
+    expect(finalize).toEqual({ finalizeUploadRequest: { video: "urn:li:video:V1", uploadToken: "tok", uploadedPartIds: ["etag/p1", "etag/p2"] } });
+    expect(videoChecks).toBe(3);
+    const post = JSON.parse(String(calls.find((c) => c.url.endsWith("/rest/posts"))!.init!.body));
+    expect(post.content).toEqual({ media: { id: "urn:li:video:V1" } });
+  });
+
+  it("refuses media it cannot fetch safely, before anything is posted", async () => {
+    await finishDirectConnect("linkedin", a.userId, (await begin(a)).state, "code");
+    const account = await db.socialAccount.findFirstOrThrow({ where: { platform: "LINKEDIN" } });
+    await expect(sendToLinkedIn(a.id, account.id, "Hi", "http://169.254.169.254/latest")).rejects.toMatchObject({ code: "MEDIA", status: 400 });
+    await expect(sendToLinkedIn(a.id, account.id, "Hi", "https://localhost/x.jpg")).rejects.toMatchObject({ code: "MEDIA", status: 400 });
+    expect(calls.some((c) => c.url.endsWith("/rest/posts"))).toBe(false);
   });
 });

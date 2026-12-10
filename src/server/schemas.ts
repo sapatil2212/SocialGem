@@ -78,6 +78,22 @@ export const createMedia = z.object({
 });
 export const updateMedia = z.object({ name: z.string().trim().min(1).max(190).optional(), folder: folder.optional(), tags: tagList.optional() });
 
+// A folder name people type: letters, numbers, spaces and a little punctuation.
+export const folderName = z
+  .string()
+  .transform((v) => v.trim().replace(/\s+/g, " "))
+  .pipe(
+    z
+      .string()
+      .min(1, "Enter a folder name.")
+      .max(60, "Keep it under 60 characters.")
+      .regex(/^[\p{L}\p{N} _\-&().,'!#+@]+$/u, "Use letters, numbers, spaces and - _ & ( ) . , ' ! # + @ only.")
+  );
+export const createFolder = z.object({ name: folderName });
+export const renameFolder = z.object({ name: folder, newName: folderName });
+export const deleteFolder = z.object({ name: folder, files: z.enum(["unfile", "delete"]) });
+export const moveMedia = z.object({ ids: z.array(z.string().min(1).max(64)).min(1, "Pick at least one file.").max(500), folder });
+
 export const workspaceInput = z.object({
   name: z.string().trim().min(2, "Enter at least 2 characters.").max(60, "Keep it under 60 characters."),
   businessType: z.enum(BUSINESS_TYPES).nullish(),

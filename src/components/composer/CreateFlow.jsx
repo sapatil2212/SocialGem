@@ -89,6 +89,9 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
   const [logoBusy, setLogoBusy] = useState(false);
   const [sharp, setSharp] = useState(false);
   const chatEnd = useRef(null);
+  // Caption writes: only the newest one is shown, and each picture and brief is asked for once.
+  const runs = useRef(0);
+  const asked = useRef("");
 
   useEffect(() => {
     fetch(inWorkspace("/accounts"))
@@ -148,23 +151,41 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
   }, [chosen, media.url, posts]);
 
   // ---- Captions ----
-  const writeAll = async (only) => {
+  const writeAll = async (only, quiet = false) => {
+    // A full write replaces any older one still running; a single-channel rewrite does not.
+    const run = only ? runs.current : ++runs.current;
+    const sig = signature;
+    if (!only) asked.current = sig;
     setError("");
     setWriting(only || "all");
     try {
       const data = await call("/create/captions", { platforms: chosen, about: brief, tone, mediaUrl: media.url, ...(only ? { only } : {}) });
+      if (run !== runs.current) return;
       setPosts((prev) => {
         const next = only ? { ...prev } : {};
         for (const p of data.posts) next[p.platform] = { title: p.title, caption: p.caption, hashtags: p.hashtags };
         return next;
       });
-      if (!only) setWritten(signature);
+      if (!only) setWritten(sig);
     } catch (e) {
-      setError(e.message);
+      if (run !== runs.current) return;
+      if (!only) asked.current = "";
+      // A background write that failed is tried again, out loud, on the Captions step.
+      if (!quiet) setError(e.message);
     } finally {
-      setWriting("");
+      if (run === runs.current) setWriting("");
     }
   };
+
+  // As soon as a picture is uploaded or made, the AI looks at it and starts on the captions,
+  // so they are ready by the time the person moves on. Videos wait for the notes, since
+  // the AI cannot watch them.
+  useEffect(() => {
+    if (!media.url || isVideo(media.url) || !chosen.length || asked.current === signature) return;
+    writeAll(undefined, true);
+    // Only a new picture starts this; other changes are picked up when moving on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [media.url]);
 
   const go = (to) => {
     setError("");
@@ -172,7 +193,7 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
     if (to === 2) {
       if (!focus || !chosen.includes(focus)) setFocus(chosen[0]);
       // Written once for this picture and brief; changing either writes them again.
-      if (written !== signature) writeAll();
+      if (asked.current !== signature) writeAll();
     }
   };
 
@@ -356,7 +377,7 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
         {/* Body */}
         <div className="min-h-0 flex-1 overflow-y-auto bg-background/60">
           {step === 0 && (
-            <div className="mx-auto max-w-3xl p-4 sm:p-6">
+            <div className="w-full p-4 sm:p-6 lg:p-8">
               <h2 className="!text-xl !tracking-tight">Where should this post go?</h2>
               <p className="mt-1 text-sm text-muted-ink">Pick one or more channels. The AI writes a version for each.</p>
               {accounts === null ? (
@@ -423,7 +444,7 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
           )}
 
           {step === 1 && (
-            <div className="mx-auto grid max-w-5xl gap-5 p-4 sm:p-6 lg:grid-cols-[1fr_300px]">
+            <div className="grid w-full gap-5 p-4 sm:p-6 lg:grid-cols-[1fr_320px] lg:p-8">
               <div className="min-w-0">
                 <h2 className="!text-xl !tracking-tight">Add your creative</h2>
                 <p className="mt-1 text-sm text-muted-ink">Describe the post and the AI designs a picture, or upload your own.</p>
@@ -582,6 +603,11 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
                 ) : (
                   <div className="grid aspect-[4/5] place-items-center rounded-xl border border-dashed border-hairline bg-card p-4 text-center text-xs text-muted-ink">Nothing chosen yet</div>
                 )}
+                {media.url && !isVideo(media.url) && (writing === "all" || written === signature) && (
+                  <p role="status" className="flex items-center gap-2 rounded-lg bg-tint px-3 py-2 text-xs text-muted-ink">
+                    {writing === "all" ? <><Spinner className="size-3.5 shrink-0 text-brand" /> Writing captions from this picture…</> : <><Check aria-hidden className="size-3.5 shrink-0 text-success" /> Captions are ready for every channel.</>}
+                  </p>
+                )}
                 {chosen.some((p) => VIDEO_ONLY.includes(p)) && mode === "ai" && (
                   <p className="flex gap-2 rounded-lg bg-tint px-3 py-2 text-xs text-muted-ink"><CircleAlert aria-hidden className="size-4 shrink-0 text-warning" /> YouTube and TikTok need a video. The AI makes pictures, so upload a video for those.</p>
                 )}
@@ -590,7 +616,7 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
           )}
 
           {step === 2 && (
-            <div className="mx-auto grid max-w-6xl gap-5 p-4 sm:p-6 lg:grid-cols-[1fr_360px]">
+            <div className="grid w-full gap-5 p-4 sm:p-6 lg:grid-cols-[1fr_380px] lg:p-8">
               <div className="min-w-0 space-y-4">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
@@ -654,7 +680,7 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
                               onKeyDown={(e) => {
                                 if (e.key !== "Enter" && e.key !== ",") return;
                                 e.preventDefault();
-                                const t = `#${e.currentTarget.value.replace(/[^\p{L}\p{N}_]/gu, "")}`;
+                                const t = `#${e.currentTarget.value.replace(/[^\p{L}\p{M}\p{N}_]/gu, "")}`;
                                 if (t.length > 1 && !post.hashtags.includes(t)) setPost(p, { hashtags: [...post.hashtags, t] });
                                 e.currentTarget.value = "";
                               }}
@@ -672,7 +698,7 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
           )}
 
           {step === 3 && (
-            <div className="mx-auto grid max-w-6xl gap-5 p-4 sm:p-6 lg:grid-cols-[1fr_360px]">
+            <div className="grid w-full gap-5 p-4 sm:p-6 lg:grid-cols-[1fr_380px] lg:p-8">
               <div className="min-w-0 space-y-4">
                 <div>
                   <h2 className="!text-xl !tracking-tight">Check and approve</h2>
@@ -734,13 +760,13 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
               {step > 0 ? (
                 <button type="button" onClick={() => go(step - 1)} className={secondary}><ArrowLeft aria-hidden className="size-4" /> Back</button>
               ) : (
-                <Link href="/app" className="text-sm font-medium text-muted-ink hover:text-foreground">Cancel</Link>
+                <Link href="/calendar" className="text-sm font-medium text-muted-ink hover:text-foreground">Cancel</Link>
               )}
               {!canNext && nextHint && <span className="hidden text-xs text-muted-ink sm:inline">{nextHint}</span>}
             </div>
             {step < 3 ? (
               <button type="button" disabled={!canNext} onClick={() => go(step + 1)} className={primary}>
-                {step === 1 ? "Write captions" : "Continue"} <ArrowRight aria-hidden className="size-4" />
+                {step === 1 ? (written === signature ? "See captions" : "Write captions") : "Continue"} <ArrowRight aria-hidden className="size-4" />
               </button>
             ) : (
               <div className="flex items-center gap-2">

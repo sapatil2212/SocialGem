@@ -39,7 +39,7 @@ export default function SiteHeader() {
           ))}
         </nav>
         <Button asChild variant="outline" className="hidden sm:inline-flex"><Link href="/login">Log in</Link></Button>
-        <Button asChild className="shimmer max-sm:px-3.5"><Link href="/signup">Get started</Link></Button>
+        <Button asChild className="shimmer max-sm:px-3.5"><Link href="/signup">Free 7 days</Link></Button>
 
         <Dialog.Root open={open} onOpenChange={setOpen}>
           <Dialog.Trigger className="grid size-11 cursor-pointer place-items-center rounded-lg lg:hidden" aria-label="Open menu">

@@ -104,16 +104,16 @@ export default function AiStudio() {
   const props = { state, start, reload: load, busy: running, setProblem };
   const used = Math.min(100, (state.budget.spent / Math.max(0.01, state.budget.limit)) * 100);
   return (
-    <div className="mx-auto grid max-w-6xl gap-4 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="AI studio" className="flex gap-1 rounded-xl border border-hairline bg-card p-1">
+    <div className="grid w-full gap-5 p-4 sm:p-6 lg:p-8">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-hairline bg-card p-2 shadow-sm">
+        <div role="tablist" aria-label="AI studio" className="flex flex-wrap gap-0.5 rounded-lg border border-hairline bg-background p-1">
           {TABS.map((name, i) => (
-            <button key={name} id={`studio-tab-${i}`} role="tab" aria-selected={tab === i} aria-controls="studio-panel" type="button" onClick={() => setTab(i)} className={cn("flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm", tab === i ? "gradient-brand font-medium" : "text-muted-ink hover:text-foreground")}>
+            <button key={name} id={`studio-tab-${i}`} role="tab" aria-selected={tab === i} aria-controls="studio-panel" type="button" onClick={() => setTab(i)} className={cn("flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-3 text-sm", tab === i ? "bg-brand font-medium text-white shadow-sm" : "text-muted-ink hover:bg-tint hover:text-foreground")}>
               {name}{((i === 0 && state.brand?.approvedAt) || (i === 1 && state.research) || (i === 2 && state.plans.length > 0)) && <Check aria-label="done" className="size-3.5" />}
             </button>
           ))}
         </div>
-        <div className="w-full text-xs text-muted-ink sm:w-52">
+        <div className="w-full px-2 text-xs text-muted-ink sm:w-60">
           <div className="flex justify-between"><span>AI budget this month</span><span className="tabular-nums">{usd(state.budget.spent)} of ${state.budget.limit}</span></div>
           <div aria-hidden className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-tint-strong"><div className={cn("h-full", used > 90 ? "bg-destructive" : "bg-brand")} style={{ width: `${used}%` }} /></div>
         </div>
@@ -321,7 +321,7 @@ function PlanView({ id, version, state, start, busy, setProblem, onBack }: TabPr
           <Button variant="outline" disabled={busy || !imageable.length || imageable.length > 20 || !state.ready.gemini} onClick={async () => { const n = imageable.length; if (await askConfirm({ title: `Make ${n} ${n === 1 ? "image" : "images"}?`, body: `This costs about ${usd(n * state.imageUsd)} from your AI budget.`, confirmLabel: "Make images" })) void start({ kind: "images", planId: id, ideaIds: imageable.map((i) => i.id) }); }}><ImagePlus /> Make images{imageable.length ? `, about ${usd(imageable.length * state.imageUsd)}` : ""}</Button>
           <Button disabled={busy || working || !chosen.length} onClick={schedule}><Check /> Approve and schedule</Button>
         </div>
-        {done && <p role="status" className="mt-3 text-sm font-medium text-success">{done} <Link href="/app" className="underline">Open calendar</Link></p>}
+        {done && <p role="status" className="mt-3 text-sm font-medium text-success">{done} <Link href="/calendar" className="underline">Open calendar</Link></p>}
       </Section>
       <ul className="grid gap-3">
         {plan.ideas.map((idea) => <IdeaCard key={`${idea.id}-${idea.status}-${idea.imageUrl ?? ""}-${version}`} planId={id} idea={idea} on={picked.includes(idea.id)} onPick={(v) => setPicked((all) => (v ? [...all, idea.id] : all.filter((x) => x !== idea.id)))} reload={load} busy={busy} zone={state.timezone} setProblem={setProblem} />)}

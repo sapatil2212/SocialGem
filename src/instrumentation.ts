@@ -4,4 +4,7 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { publisherEnabled, startPublisher } = await import("./server/publisher");
   if (publisherEnabled()) startPublisher();
+  // Trial and plan reminders. Same switch as the publisher, so development stays quiet.
+  const { startBillingJobs } = await import("./server/onboarding");
+  if (publisherEnabled()) startBillingJobs();
 }

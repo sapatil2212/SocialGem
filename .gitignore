@@ -39,3 +39,6 @@ next-env.d.ts
 FEATURE_ROADMAP.md
 # generated images
 /.media/
+
+# Pictures saved by scripts/creative-probe.mjs
+scripts/probe-output/
