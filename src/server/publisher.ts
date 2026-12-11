@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { pinterestBoardsFor, sendToLinkedIn, sendToPinterest, sendToX } from "./accounts";
 import { fromPlatform, type TargetOptions } from "./data";
+import { youtubeDescription, youtubeTags } from "@/lib/youtube";
 import { HttpError } from "./errors";
 import { looksLikeVideo, publishOutcome, submitPublish } from "./muapi";
 
@@ -68,7 +69,7 @@ async function send(t: Target): Promise<Result> {
     const base = { account_id: account.muapiAccountId };
     const body: Record<string, unknown> =
       platform === "youtube"
-        ? { ...base, media_url: media, title: short(title || text, 100), description: short(text, 5000), tags, privacy: options.privacy || "public", category_id: options.categoryId || "22", made_for_kids: Boolean(options.madeForKids) }
+        ? { ...base, media_url: media, title: short(title || text, 100), description: short(youtubeDescription(text, options.aiContent), 5000), tags: youtubeTags(tags), privacy: options.privacy || "public", category_id: options.categoryId || "22", made_for_kids: Boolean(options.madeForKids) }
         : platform === "tiktok"
           ? { ...base, media_url: media, title: short(title || text, 150), privacy_level: "PUBLIC_TO_EVERYONE", disable_comment: Boolean(options.disableComment), disable_duet: Boolean(options.disableDuet), disable_stitch: Boolean(options.disableStitch) }
           : platform === "instagram"

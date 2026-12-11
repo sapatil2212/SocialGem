@@ -9,9 +9,13 @@ import { FaThreads, FaXTwitter } from "react-icons/fa6";
 import { SiTiktok } from "react-icons/si";
 import { inWorkspace } from "@/lib/workspace-client";
 import { cn } from "@/lib/utils";
+import { usePlan } from "@/components/layout/PlanProvider";
+import { YT_PRIVACY, youtubeDescription, youtubeProblem, youtubeTags } from "@/lib/youtube";
 import LiveDevicePreview from "./LiveDevicePreview";
+import { NEW_YOUTUBE } from "./YouTubeQuestions";
+import YouTubeStep from "./YouTubeStep";
 
-// Create post, step by step: channels, the picture, the words, then approve.
+// Create post, step by step: channels, the picture, the words, YouTube's own questions, then approve.
 // The AI drafts everything; nothing is posted until the person approves it.
 
 const PLATFORMS = {
@@ -25,10 +29,12 @@ const PLATFORMS = {
   pinterest: { name: "Pinterest", Icon: FaPinterest, color: "text-[#e60023]", limit: 500 },
 };
 const VIDEO_ONLY = ["youtube", "tiktok"];
-const NEEDS_TITLE = ["youtube", "pinterest"];
+const NEEDS_TITLE = ["pinterest"];
 const TONES = ["Friendly", "Professional", "Playful", "Bold", "Informative"];
 const STARTERS = ["A festive offer for this weekend", "Introduce our team", "Show our best-selling product", "Thank our customers"];
-const STEPS = ["Channels", "Creative", "Captions", "Approve"];
+const EMPTY = { title: "", caption: "", hashtags: [] };
+/** YouTube has its own step, in place of a caption, because it asks for more. */
+const stepsFor = (chosen) => ["Channels", "Creative", ...(chosen.some((p) => p !== "youtube") || !chosen.length ? ["Captions"] : []), ...(chosen.includes("youtube") ? ["YouTube"] : []), "Approve"];
 
 const isVideo = (url) => /\.(mp4|mov|m4v|webm)(\?|#|$)/i.test(url || "");
 const keyOf = (account) => {
@@ -73,6 +79,7 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
   const [dragging, setDragging] = useState(false);
   const [tone, setTone] = useState(TONES[0]);
   const [posts, setPosts] = useState({});
+  const [youtube, setYoutube] = useState(NEW_YOUTUBE);
   const [writing, setWriting] = useState("");
   const [written, setWritten] = useState("");
   const [focus, setFocus] = useState("");
@@ -82,6 +89,9 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
   });
   const [saving, setSaving] = useState("");
   const [error, setError] = useState("");
+  // Networks outside the plan stay visible but cannot be picked; the server refuses them too.
+  const plan = usePlan();
+  const offPlan = (key) => Boolean(plan?.enforced && plan.networks && !plan.networks.includes(key));
   const requestKey = useRef(typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
   const fileInput = useRef(null);
   const logoInput = useRef(null);
@@ -137,18 +147,26 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
   }, [about, messages]);
   const signature = JSON.stringify([chosen, media.url, brief, tone]);
 
+  const steps = stepsFor(chosen);
+  const at = steps[step];
+  const captioned = chosen.filter((p) => p !== "youtube");
+  const ytPost = posts.youtube ?? EMPTY;
+  const ytProblem = chosen.includes("youtube") ? youtubeProblem({ title: ytPost.title, description: fullText(ytPost), ...youtube }) : "";
+  /** The words exactly as they will be posted. */
+  const textFor = (p) => (p === "youtube" ? youtubeDescription(fullText(ytPost), youtube.aiContent) : posts[p] ? fullText(posts[p]) : "");
+
   const problems = useMemo(() => {
     const list = [];
     for (const p of chosen) {
       const name = PLATFORMS[p].name;
       if (VIDEO_ONLY.includes(p) && !isVideo(media.url)) list.push(`${name} only accepts video. Upload a video, or untick ${name}.`);
       if (p === "instagram" && !media.url) list.push("Instagram needs a picture or video.");
-      if (p === "youtube" && posts.youtube && !posts.youtube.title.trim()) list.push("YouTube needs a title.");
+      if (p === "youtube" && ytProblem) list.push(ytProblem);
       const post = posts[p];
-      if (post && fullText(post).length > PLATFORMS[p].limit) list.push(`The ${name} post is too long.`);
+      if (p !== "youtube" && post && fullText(post).length > PLATFORMS[p].limit) list.push(`The ${name} post is too long.`);
     }
     return list;
-  }, [chosen, media.url, posts]);
+  }, [chosen, media.url, posts, ytProblem]);
 
   // ---- Captions ----
   const writeAll = async (only, quiet = false) => {
@@ -190,10 +208,16 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
   const go = (to) => {
     setError("");
     setStep(to);
-    if (to === 2) {
-      if (!focus || !chosen.includes(focus)) setFocus(chosen[0]);
-      // Written once for this picture and brief; changing either writes them again.
-      if (asked.current !== signature) writeAll();
+    const name = steps[to];
+    if (name === "YouTube") setFocus("youtube");
+    else if (name === "Captions" && !captioned.includes(focus)) setFocus(captioned[0]);
+    if (name === "Captions" || (name === "YouTube" && !captioned.length)) {
+      // Written once for this picture and brief; changing either writes them again. Words typed
+      // because the AI could not write are kept.
+      const typed = name === "YouTube" && posts.youtube && !written;
+      if (asked.current !== signature && !typed) writeAll();
+    } else if (name === "YouTube" && !posts.youtube && !writing) {
+      writeAll("youtube");
     }
   };
 
@@ -280,9 +304,9 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
     try {
       const first = posts[chosen[0]] || { title: "", caption: "", hashtags: [] };
       const platformAccountMap = Object.fromEntries(chosen.map((p) => [p, String(channels.find((c) => c.key === p)?.account.id ?? "")]));
-      const platformOverrides = Object.fromEntries(chosen.map((p) => [p, { title: posts[p]?.title ?? "", description: posts[p] ? fullText(posts[p]) : "" }]));
-      const at = kind === "schedule" ? new Date(`${when.day}T${when.time}:00`) : null;
-      if (at && at.getTime() < Date.now()) throw new Error("That time has already passed. Choose a later time, or post now.");
+      const platformOverrides = Object.fromEntries(chosen.map((p) => [p, { title: posts[p]?.title ?? "", description: posts[p] ? fullText(posts[p]) : "", ...(p === "youtube" ? { tags: youtubeTags(ytPost.hashtags.map((t) => t.replace(/^#/, ""))).join(", ") } : {}) }]));
+      const time = kind === "schedule" ? new Date(`${when.day}T${when.time}:00`) : null;
+      if (time && time.getTime() < Date.now()) throw new Error("That time has already passed. Choose a later time, or post now.");
       const res = await fetch(inWorkspace("/posts"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -296,8 +320,10 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
           description: fullText(first),
           tags: "",
           mediaUrl: media.url,
-          scheduledAt: at ? at.toISOString() : null,
-          privacy: "public",
+          scheduledAt: time ? time.toISOString() : null,
+          ...(chosen.includes("youtube")
+            ? { privacy: youtube.privacy, categoryId: youtube.categoryId, madeForKids: youtube.madeForKids ?? undefined, aiContent: youtube.aiContent ?? undefined }
+            : { privacy: "public" }),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -312,26 +338,30 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
   };
 
   const setPost = (p, change) => setPosts((prev) => ({ ...prev, [p]: { ...prev[p], ...change } }));
-  const canNext = [
-    chosen.length > 0,
-    Boolean(media.url) || (!chosen.some((p) => VIDEO_ONLY.includes(p) || p === "instagram") && brief.trim().length > 0),
-    chosen.every((p) => posts[p]?.caption?.trim()) && !writing,
-    true,
-  ][step];
-  const nextHint = [
-    "Choose at least one channel.",
-    media.url ? "" : chosen.some((p) => VIDEO_ONLY.includes(p) || p === "instagram") ? "Add a picture or video first." : "Add a picture, or say what the post is about.",
-    writing ? "Writing your captions…" : "Every channel needs a caption.",
-    "",
-  ][step];
+  // Said here rather than at the end, after every detail has been filled in.
+  const needsVideo = media.url && !isVideo(media.url) ? PLATFORMS[chosen.find((p) => VIDEO_ONLY.includes(p))]?.name : "";
+  const canNext = {
+    Channels: chosen.length > 0,
+    Creative: needsVideo ? false : Boolean(media.url) || (!chosen.some((p) => VIDEO_ONLY.includes(p) || p === "instagram") && brief.trim().length > 0),
+    Captions: captioned.every((p) => posts[p]?.caption?.trim()) && !writing,
+    YouTube: !ytProblem && !writing,
+    Approve: true,
+  }[at];
+  const nextHint = {
+    Channels: "Choose at least one channel.",
+    Creative: needsVideo ? `${needsVideo} needs a video. Upload one, or go back and untick it.` : media.url ? "" : chosen.some((p) => VIDEO_ONLY.includes(p) || p === "instagram") ? "Add a picture or video first." : "Add a picture, or say what the post is about.",
+    Captions: writing ? "Writing your captions…" : "Every channel needs a caption.",
+    YouTube: writing ? "Writing your title and description…" : ytProblem,
+    Approve: "",
+  }[at];
 
-  const preview = focus && posts[focus] && (
+  const preview = focus && (posts[focus] || focus === "youtube") && (
     <LiveDevicePreview
       platform={focus}
       selectedPlatforms={chosen}
       onSelectPlatform={setFocus}
-      title={posts[focus].title}
-      description={fullText(posts[focus])}
+      title={(posts[focus] ?? EMPTY).title}
+      description={textFor(focus)}
       tags=""
       placeholders={false}
       mediaUrl={media.url}
@@ -345,7 +375,7 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
         {/* Steps */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-4 py-3 sm:px-5">
           <ol className="flex items-center gap-1.5 sm:gap-2" aria-label="Steps">
-            {STEPS.map((name, i) => {
+            {steps.map((name, i) => {
               const done = i < step;
               const on = i === step;
               return (
@@ -362,7 +392,7 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
                     </span>
                     <span className={cn(!on && "max-sm:sr-only")}>{name}</span>
                   </button>
-                  {i < STEPS.length - 1 && <span aria-hidden className="h-px w-3 bg-hairline sm:w-6" />}
+                  {i < steps.length - 1 && <span aria-hidden className="h-px w-3 bg-hairline sm:w-6" />}
                 </li>
               );
             })}
@@ -376,7 +406,7 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
 
         {/* Body */}
         <div className="min-h-0 flex-1 overflow-y-auto bg-background/60">
-          {step === 0 && (
+          {at === "Channels" && (
             <div className="w-full p-4 sm:p-6 lg:p-8">
               <h2 className="!text-xl !tracking-tight">Where should this post go?</h2>
               <p className="mt-1 text-sm text-muted-ink">Pick one or more channels. The AI writes a version for each.</p>
@@ -392,15 +422,16 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
                 <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {channels.map(({ key, account, active, stale, name, Icon, color }) => {
                     const on = chosen.includes(key);
-                    if (!active.length) {
+                    if (offPlan(key) || !active.length) {
+                      const locked = offPlan(key);
                       return (
                         <div key={key} className="flex min-h-16 items-center gap-3 rounded-xl border border-dashed border-hairline bg-card px-4">
                           <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-hairline bg-background opacity-60"><Icon aria-hidden className={cn("text-lg", color)} /></span>
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm font-medium">{name}</span>
-                            <span className="block truncate text-xs text-warning">{stale.length > 1 ? `${stale.length} accounts need` : "Needs"} reconnecting</span>
+                            <span className={cn("block truncate text-xs", locked ? "text-muted-ink" : "text-warning")}>{locked ? `Not on the ${plan.plan.name} plan` : `${stale.length > 1 ? `${stale.length} accounts need` : "Needs"} reconnecting`}</span>
                           </span>
-                          <Link href="/integrations" className="shrink-0 text-xs font-medium text-brand-ink hover:underline">Reconnect</Link>
+                          <Link href={locked ? "/billing#plans" : "/integrations"} className="shrink-0 text-xs font-medium text-brand-ink hover:underline">{locked ? "Upgrade" : "Reconnect"}</Link>
                         </div>
                       );
                     }
@@ -443,7 +474,7 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
             </div>
           )}
 
-          {step === 1 && (
+          {at === "Creative" && (
             <div className="grid w-full gap-5 p-4 sm:p-6 lg:grid-cols-[1fr_320px] lg:p-8">
               <div className="min-w-0">
                 <h2 className="!text-xl !tracking-tight">Add your creative</h2>
@@ -615,7 +646,7 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
             </div>
           )}
 
-          {step === 2 && (
+          {at === "Captions" && (
             <div className="grid w-full gap-5 p-4 sm:p-6 lg:grid-cols-[1fr_380px] lg:p-8">
               <div className="min-w-0 space-y-4">
                 <div className="flex flex-wrap items-end justify-between gap-3">
@@ -634,7 +665,7 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
                   </div>
                 </div>
 
-                {chosen.map((p) => {
+                {captioned.map((p) => {
                   const { name, Icon, color, limit } = PLATFORMS[p];
                   const post = posts[p];
                   const busy = writing === "all" || writing === p;
@@ -697,7 +728,29 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
             </div>
           )}
 
-          {step === 3 && (
+          {at === "YouTube" && (
+            <div className="grid w-full gap-5 p-4 sm:p-6 lg:grid-cols-[1fr_380px] lg:p-8">
+              <div className="min-w-0 space-y-4">
+                <div>
+                  <h2 className="!text-xl !tracking-tight">YouTube details</h2>
+                  <p className="mt-1 text-sm text-muted-ink">What YouTube asks before a video can go out.</p>
+                </div>
+                <YouTubeStep
+                  post={ytPost}
+                  onPost={(change) => setPosts((prev) => ({ ...prev, youtube: { ...EMPTY, ...prev.youtube, ...change } }))}
+                  description={textFor("youtube")}
+                  answers={youtube}
+                  onAnswers={(change) => setYoutube((prev) => ({ ...prev, ...change }))}
+                  busy={writing === "all" || writing === "youtube"}
+                  locked={Boolean(writing)}
+                  onRewrite={() => writeAll("youtube")}
+                />
+              </div>
+              <aside className="lg:sticky lg:top-0 lg:self-start">{preview}</aside>
+            </div>
+          )}
+
+          {at === "Approve" && (
             <div className="grid w-full gap-5 p-4 sm:p-6 lg:grid-cols-[1fr_380px] lg:p-8">
               <div className="min-w-0 space-y-4">
                 <div>
@@ -714,7 +767,12 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center justify-between gap-2 text-sm font-medium">{name}<span className="truncate text-xs font-normal text-muted-ink">{channels.find((c) => c.key === p)?.account.account_name}</span></span>
                             {posts[p]?.title && <span className="mt-1 block text-sm font-medium">{posts[p].title}</span>}
-                            <span className="mt-1 line-clamp-2 block text-sm text-muted-ink">{posts[p] ? fullText(posts[p]) : ""}</span>
+                            <span className="mt-1 line-clamp-2 block text-sm text-muted-ink">{textFor(p)}</span>
+                            {p === "youtube" && (
+                              <span className="mt-2 flex flex-wrap gap-1.5 text-xs text-muted-ink">
+                                {[YT_PRIVACY.find((o) => o.value === youtube.privacy)?.label, youtube.madeForKids ? "Made for kids" : "Not made for kids", youtube.aiContent ? "Altered or AI content" : "No altered content"].map((label) => <span key={label} className="rounded-full border border-hairline px-2 py-0.5">{label}</span>)}
+                              </span>
+                            )}
                           </span>
                         </button>
                       </li>
@@ -764,9 +822,9 @@ export default function CreateFlow({ date = null, onDone, onClassic }) {
               )}
               {!canNext && nextHint && <span className="hidden text-xs text-muted-ink sm:inline">{nextHint}</span>}
             </div>
-            {step < 3 ? (
+            {at !== "Approve" ? (
               <button type="button" disabled={!canNext} onClick={() => go(step + 1)} className={primary}>
-                {step === 1 ? (written === signature ? "See captions" : "Write captions") : "Continue"} <ArrowRight aria-hidden className="size-4" />
+                {at === "Creative" && steps[step + 1] === "Captions" ? (written === signature ? "See captions" : "Write captions") : "Continue"} <ArrowRight aria-hidden className="size-4" />
               </button>
             ) : (
               <div className="flex items-center gap-2">

@@ -388,7 +388,7 @@ export async function approveAndSchedule(workspace: CurrentWorkspace, userId: st
       continue;
     }
     try {
-      await requirePosting(workspace.id, platforms.map((p) => ({ accountId: account(p)!.id, at: idea.scheduledAt })));
+      await requirePosting(workspace.id, platforms.map((p) => ({ accountId: account(p)!.id, at: idea.scheduledAt, platform: p })));
       await chargeAiPosts(workspace.id, userId, [mediaUrl]);
       const rows = await data.posts.create({
         createdById: userId, requestKey: `idea-${idea.id}`, title: idea.topic.slice(0, 120), caption: captions[platforms[0]], mediaUrl, tag: null, scheduledAt: idea.scheduledAt, draft: false,

@@ -15,7 +15,7 @@ describe.skipIf(!local)("plans and limits (local MySQL)", async () => {
   const db = new PrismaClient({ datasourceUrl: url });
   const { PLANS, TRIAL, TRIAL_DAYS, planNamed, priceParts } = await import("../src/lib/plans");
   const { aiPostUsage, chargeAiPosts, grantAddOn, withAiPost } = await import("../src/server/credits");
-  const { aiAllowance, entitlementOf, hasChannelRoom, premiumWriting, requireChannelRoom, requireChannelSlot, requirePosting, workspacePlan } = await import("../src/server/plan");
+  const { aiAllowance, allowedNetworks, entitlementOf, hasChannelRoom, premiumWriting, requireChannelRoom, requireChannelSlot, requirePosting, workspacePlan } = await import("../src/server/plan");
   const { requireBudget } = await import("../src/server/ai/client");
   const postsRoute = await import("../src/app/api/w/[wid]/posts/route");
   const DAY = 864e5;
@@ -141,6 +141,37 @@ describe.skipIf(!local)("plans and limits (local MySQL)", async () => {
     });
   });
 
+  describe("YouTube posts", () => {
+    const send = async (over: Record<string, unknown>, wid = a.ws) => {
+      const yt = await db.socialAccount.upsert({ where: { claimKey: `yt:${wid}` }, create: { workspaceId: wid, platform: "YOUTUBE", name: "Channel", claimKey: `yt:${wid}` }, update: {} });
+      const body = { mode: "schedule", platforms: ["youtube"], platformAccountMap: { youtube: yt.id }, title: "Monsoon menu", description: "What is new", mediaUrl: "https://media.test/v.mp4", scheduledAt: nextWeek().toISOString(), ...over };
+      const res = await postsRoute.POST(new Request("http://app.test/api", { method: "POST", headers: { host: "app.test", origin: "http://app.test", "content-type": "application/json" }, body: JSON.stringify(body) }), { params: Promise.resolve({ wid }) });
+      return { ...(await res.json()), status: res.status };
+    };
+    it("need YouTube's questions answered before they are scheduled, but not as drafts", async () => {
+      expect(await send({})).toMatchObject({ status: 400, code: "YOUTUBE", error: expect.stringContaining("made for kids") });
+      expect(await send({ madeForKids: false })).toMatchObject({ status: 400, error: expect.stringContaining("AI-generated") });
+      expect(await send({ madeForKids: false, aiContent: false, title: "A < B" })).toMatchObject({ status: 400, error: expect.stringContaining("<") });
+      expect((await send({ mode: "draft" })).status).toBe(200);
+      const ok = await send({ madeForKids: true, aiContent: true, privacy: "unlisted", categoryId: "27" });
+      expect(ok).toMatchObject({ status: 200, posts: [{ madeForKids: true, aiContent: true, privacy: "unlisted", categoryId: "27" }] });
+    });
+    it("can be moved without being asked again, but not published from an unanswered draft", async () => {
+      const { PATCH } = await import("../src/app/api/w/[wid]/posts/[id]/route");
+      const patch = async (id: string, body: unknown) => {
+        const res = await PATCH(new Request("http://app.test/api", { method: "PATCH", headers: { host: "app.test", origin: "http://app.test", "content-type": "application/json" }, body: JSON.stringify(body) }), { params: Promise.resolve({ wid: a.ws, id }) });
+        return { ...(await res.json()), status: res.status };
+      };
+      const ok = await send({ madeForKids: false, aiContent: false });
+      // One scheduled before these questions existed.
+      await db.postTarget.update({ where: { id: ok.posts[0].id }, data: { options: {} } });
+      expect((await patch(ok.posts[0].id, { scheduledAt: nextWeek().toISOString() })).status).toBe(200);
+      const draft = await send({ mode: "draft" });
+      expect(await patch(draft.posts[0].id, { action: "publish_now" })).toMatchObject({ status: 400, code: "YOUTUBE", error: expect.stringContaining("Edit the post") });
+      expect((await patch(draft.posts[0].id, { mode: "schedule", madeForKids: false, aiContent: false, scheduledAt: nextWeek().toISOString() })).status).toBe(200);
+    });
+  });
+
   describe("AI posts", () => {
     const made = (w: Who, kind: "image" | "video" | "premium_video" = "image") => code(withAiPost({ workspaceId: w.ws, userId: w.user.id }, kind, async () => "picture"));
     const failing = (w: Who) => code(withAiPost({ workspaceId: w.ws, userId: w.user.id }, "image", async () => { throw Object.assign(new Error("provider down"), { code: "IMAGE_PROVIDER" }); }));
@@ -214,7 +245,7 @@ describe.skipIf(!local)("plans and limits (local MySQL)", async () => {
   describe("channels", () => {
     it("allows 3 on the trial, counts every workspace, and always lets a channel reconnect", async () => {
       await db.socialAccount.create({ data: { workspaceId: a.ws, platform: "INSTAGRAM", name: "ig", claimKey: "ig:a" } });
-      expect(await code(requireChannelSlot(a.ws, "linkedin"))).toBe("ok");
+      expect(await code(requireChannelSlot(a.ws, "youtube"))).toBe("ok");
       const second = await db.workspace.create({ data: { name: "two", billingAccountId: a.billing, members: { create: { userId: a.user.id, role: "OWNER" } } } });
       await db.socialAccount.create({ data: { workspaceId: second.id, platform: "LINKEDIN", name: "li", claimKey: "li:a" } });
       expect(await code(requireChannelSlot(a.ws, "youtube"))).toBe("CHANNEL_LIMIT");
@@ -249,6 +280,25 @@ describe.skipIf(!local)("plans and limits (local MySQL)", async () => {
         expect(await code(requireChannelRoom(w.ws, { id: off.id }))).toBe("ok");
       }
     }, 20_000);
+    it("keeps Starter and the trial to Facebook, Instagram and YouTube", async () => {
+      const s = await make("stan");
+      await subscribe(s, "starter");
+      for (const w of [a, s]) {
+        for (const p of ["facebook", "instagram", "youtube"]) expect(await code(requireChannelSlot(w.ws, p))).toBe("ok");
+        for (const p of ["linkedin", "x_twitter", "tiktok", "pinterest", "threads"]) expect(await code(requireChannelSlot(w.ws, p))).toBe("NETWORK_LIMIT");
+        // Nor can one connected earlier, on a bigger plan, be signed in again, turned back on or posted to.
+        const li = await db.socialAccount.create({ data: { workspaceId: w.ws, platform: "LINKEDIN", name: "li", claimKey: `li:${w.ws}`, status: "DISCONNECTED" } });
+        expect(await code(requireChannelSlot(w.ws, "linkedin"))).toBe("NETWORK_LIMIT");
+        expect(await code(requireChannelRoom(w.ws, { id: li.id }))).toBe("NETWORK_LIMIT");
+        expect(await code(requirePosting(w.ws, [{ accountId: w.fb, at: nextWeek(), platform: "facebook" }, { accountId: li.id, at: nextWeek(), platform: "linkedin" }]))).toBe("NETWORK_LIMIT");
+      }
+      const g = await make("greta");
+      await subscribe(g, "growth");
+      expect(await allowedNetworks(g.ws)).toBeNull();
+      expect(await code(requireChannelSlot(g.ws, "linkedin"))).toBe("ok");
+      delete process.env.BILLING_ENFORCED;
+      expect(await code(requireChannelSlot(s.ws, "linkedin"))).toBe("ok");
+    });
     it("adds nothing after the trial has ended", async () => {
       const old = await make("olga", 9);
       expect(await hasChannelRoom(old.ws, { claimKey: "fb:new" })).toBe(false);

@@ -34,6 +34,8 @@ import {
 } from "react-icons/fi";
 import LiveDevicePreview from "./LiveDevicePreview";
 import AiPostWriter from "./AiPostWriter";
+import YouTubeQuestions, { NEW_YOUTUBE } from "./YouTubeQuestions";
+import { youtubeProblem } from "@/lib/youtube";
 import CustomSelect from "@/components/ui/CustomSelect";
 
 const TAG_COLOR_PALETTE = [
@@ -79,24 +81,6 @@ const getPlatformKey = (acc) => {
   if (acc.platform === 8) return "pinterest";
   return pName;
 };
-
-const YOUTUBE_CATEGORIES = [
-  { label: "People & Blogs", value: "22" },
-  { label: "Film & Animation", value: "1" },
-  { label: "Autos & Vehicles", value: "2" },
-  { label: "Music", value: "10" },
-  { label: "Gaming", value: "20" },
-  { label: "Comedy", value: "23" },
-  { label: "Entertainment", value: "24" },
-  { label: "Education", value: "27" },
-  { label: "Science & Technology", value: "28" },
-];
-
-const YOUTUBE_PRIVACY_OPTIONS = [
-  { value: "public", label: "Public" },
-  { value: "unlisted", label: "Unlisted" },
-  { value: "private", label: "Private" },
-];
 
 const INSTAGRAM_PLACEMENT_OPTIONS = [
   { value: "reels", label: "Reels" },
@@ -199,7 +183,6 @@ export default function PostComposerModal({
   const [newTagName, setNewTagName] = useState("");
   const [newTagColor, setNewTagColor] = useState("#6d28d9");
   const [mediaUrl, setMediaUrl] = useState("");
-  const [privacy, setPrivacy] = useState("public");
 
   // Phase 2.2: Platform-Specific Caption & Media Overrides
   const [platformOverrides, setPlatformOverrides] = useState({});
@@ -318,8 +301,7 @@ export default function PostComposerModal({
   };
 
   // YouTube options
-  const [categoryId, setCategoryId] = useState("22");
-  const [madeForKids, setMadeForKids] = useState(false);
+  const [youtube, setYoutube] = useState(NEW_YOUTUBE);
 
   // TikTok options
   const [disableComment, setDisableComment] = useState(false);
@@ -367,7 +349,12 @@ export default function PostComposerModal({
       setCustomTag(initialPost.customTag || "");
       setTagColor(initialPost.tagColor || "");
       setMediaUrl(initialPost.mediaUrl || "");
-      setPrivacy(initialPost.privacy || "public");
+      setYoutube({
+        madeForKids: initialPost.madeForKids ?? null,
+        aiContent: initialPost.aiContent ?? null,
+        privacy: initialPost.privacy || "public",
+        categoryId: initialPost.categoryId || NEW_YOUTUBE.categoryId,
+      });
       setAccountName(initialPost.accountName || "Creator Studio");
       if (initialPost.scheduledAt) {
         const d = new Date(initialPost.scheduledAt);
@@ -691,6 +678,15 @@ export default function PostComposerModal({
         combinedScheduledAt = new Date(`${scheduledDate}T${scheduledTime}:00`).toISOString();
       }
 
+      if (mode !== "draft" && selectedPlatforms.includes("youtube")) {
+        const own = platformOverrides.youtube;
+        const missing = youtubeProblem({ title: own?.title ?? title, description: own?.description ?? description, ...youtube });
+        if (missing) {
+          setActivePreviewPlatform("youtube");
+          throw new Error(missing);
+        }
+      }
+
       const payload = {
         mode,
         requestKey: requestKey.current,
@@ -703,13 +699,14 @@ export default function PostComposerModal({
         customTag: customTag || null,
         tagColor: tagColor || null,
         mediaUrl,
-        privacy,
+        privacy: youtube.privacy,
         scheduledAt: combinedScheduledAt,
         disableComment,
         disableDuet,
         disableStitch,
-        categoryId,
-        madeForKids,
+        categoryId: youtube.categoryId,
+        madeForKids: youtube.madeForKids ?? undefined,
+        aiContent: youtube.aiContent ?? undefined,
       };
 
       const url = inWorkspace(initialPost?.id ? `/posts/${initialPost.id}` : "/posts");
@@ -1185,17 +1182,7 @@ export default function PostComposerModal({
                     </div>
 
                     {activePreviewPlatform === "youtube" && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <span className={labelText}>Category</span>
-                          <CustomSelect value={categoryId} onChange={(val) => setCategoryId(val)} options={YOUTUBE_CATEGORIES} size="sm" />
-                        </div>
-                        <div>
-                          <span className={labelText}>Visibility</span>
-                          <CustomSelect value={privacy} onChange={(val) => setPrivacy(val)} options={YOUTUBE_PRIVACY_OPTIONS} size="sm" />
-                        </div>
-                        <Toggle className="sm:col-span-2 !px-0" label="Made for kids" hint="Required by YouTube for children's content" checked={madeForKids} onChange={setMadeForKids} />
-                      </div>
+                      <YouTubeQuestions value={youtube} onChange={(change) => setYoutube((prev) => ({ ...prev, ...change }))} />
                     )}
                     {activePreviewPlatform === "tiktok" && (
                       <div className="divide-y divide-hairline rounded-lg border border-hairline">

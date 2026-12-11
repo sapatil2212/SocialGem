@@ -1,6 +1,6 @@
 import type { Platform, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { fromPlatform } from "./data";
+import { fromPlatform, type TargetOptions } from "./data";
 
 // The bell in the top bar. Notifications are made from what already happened in the
 // workspace (posts published or failed, channels that need reconnecting) the first time
@@ -24,7 +24,7 @@ async function collect(userId: string, workspaceId: string) {
       where: { workspaceId, status: { in: ["PUBLISHED", "FAILED", "NEEDS_CHECK"] }, updatedAt: { gte: since } },
       orderBy: { updatedAt: "desc" },
       take: 40,
-      select: { id: true, status: true, platform: true, updatedAt: true, publishedAt: true, errorMessage: true, socialAccount: { select: { name: true } }, post: { select: { title: true, caption: true } } },
+      select: { id: true, status: true, platform: true, options: true, updatedAt: true, publishedAt: true, errorMessage: true, socialAccount: { select: { name: true } }, post: { select: { title: true, caption: true } } },
     }),
     prisma.socialAccount.findMany({ where: { workspaceId, status: "NEEDS_RECONNECT" }, take: 20, select: { id: true, name: true, platform: true, updatedAt: true } }),
   ]);
@@ -38,6 +38,11 @@ async function collect(userId: string, workspaceId: string) {
         : t.status === "FAILED"
           ? { kind: "failed", title: `Could not post to ${where}`, body: short(t.errorMessage, 110) || what, href: "/calendar" }
           : { kind: "check", title: `Check your post on ${where}`, body: what, href: "/calendar" };
+    // YouTube's own switch cannot be set for them, so they are reminded to set it.
+    if (t.status === "PUBLISHED" && t.platform === "YOUTUBE" && (t.options as TargetOptions | null)?.aiContent) {
+      const note: NoticeData = { kind: "check", title: "Mark your YouTube video as altered content", body: `Open "${what}" in the calendar, then switch it on in YouTube Studio.`, href: "/calendar" };
+      rows.push({ userId, workspaceId, type: "post.disclose", data: note, dedupeKey: `${userId}:target:${t.id}:disclose`, createdAt: t.publishedAt ?? t.updatedAt });
+    }
     rows.push({ userId, workspaceId, type: `post.${data.kind}`, data, dedupeKey: `${userId}:target:${t.id}:${t.status}`, createdAt: t.publishedAt ?? t.updatedAt });
   }
   for (const a of accounts) {

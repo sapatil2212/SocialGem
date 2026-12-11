@@ -6,7 +6,7 @@ import toast from "react-hot-toast";
 import { FaFacebook, FaInstagram, FaLinkedin, FaPinterest, FaYoutube } from "react-icons/fa";
 import { FaThreads, FaXTwitter } from "react-icons/fa6";
 import { SiTiktok } from "react-icons/si";
-import { Check, CircleAlert, ExternalLink, Info, Layers, LoaderCircle, Pencil, PlugZap, Plus, Power, RefreshCw, Share2, TriangleAlert, X } from "lucide-react";
+import { Check, CircleAlert, ExternalLink, Info, Layers, LoaderCircle, Lock, Pencil, PlugZap, Plus, Power, RefreshCw, Share2, TriangleAlert, X } from "lucide-react";
 import { announceAccounts, CONNECT_MESSAGES, onAccountsChanged, openConnect } from "@/lib/connect-client";
 import { inWorkspace } from "@/lib/workspace-client";
 import { usePlan } from "@/components/layout/PlanProvider";
@@ -498,7 +498,7 @@ export default function ChannelsPage() {
                       <h3 className="!text-sm !font-semibold">{platform.name}</h3>
                       <p className="text-xs text-muted-ink">
                         {on} of {mine.length} active
-                        {states && !ready && " · New connections are not available right now"}
+                        {states && !ready && (states[platform.key] === "upgrade" ? " · Not on your plan" : " · New connections are not available right now")}
                       </p>
                     </div>
                     {canManage && (
@@ -536,9 +536,25 @@ export default function ChannelsPage() {
               <h2 id="add-channel" className="!text-sm !font-semibold">Connect your favorite accounts</h2>
               <ul className="grid grid-cols-4 gap-3 sm:grid-cols-6 md:grid-cols-7 lg:grid-cols-8 xl:grid-cols-10">
                 {unused
-                  .filter((platform) => !states || states[platform.key] === "ready")
+                  .filter((platform) => !states || ["ready", "upgrade"].includes(states[platform.key]))
                   .map((platform) => {
                     const waiting = pending?.key === platform.key;
+                    if (states?.[platform.key] === "upgrade") {
+                      return (
+                        <li key={platform.key}>
+                          <Link
+                            href="/billing#plans"
+                            aria-label={`${platform.name} is not on your plan. See plans`}
+                            title={`${platform.name} is not on your plan`}
+                            className="group relative flex w-full flex-col items-center gap-2 rounded-2xl border border-dashed border-hairline bg-card p-3 transition-colors hover:border-brand/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+                          >
+                            <Lock aria-hidden className="absolute top-2 right-2 size-3.5 text-muted-ink" />
+                            <platform.Icon aria-hidden className="size-8 opacity-35 grayscale" style={{ color: platform.color === "currentColor" ? undefined : platform.color }} />
+                            <span className="w-full truncate text-center text-[11px] font-medium leading-tight text-muted-ink group-hover:text-brand-ink">Upgrade</span>
+                          </Link>
+                        </li>
+                      );
+                    }
                     return (
                       <li key={platform.key}>
                         <button

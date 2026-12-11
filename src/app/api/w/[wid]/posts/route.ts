@@ -5,6 +5,7 @@ import { chargeAiPosts } from "@/server/credits";
 import { requirePosting } from "@/server/plan";
 import { nudgePublisher } from "@/server/publisher";
 import { createPost } from "@/server/schemas";
+import { youtubeProblem } from "@/lib/youtube";
 
 const date = (value: string | null) => {
   const parsed = value ? new Date(value) : null;
@@ -33,6 +34,10 @@ export const POST = guardWorkspace({ body: createPost, limit: { name: "post-crea
       if (account?.status !== "ACTIVE") throw new HttpError(400, "ACCOUNT", `Choose a connected account for ${platform}.`);
       const problem = mediaProblem(platform, mediaUrl, own?.title ?? body.title);
       if (problem) throw new HttpError(400, "INVALID", problem);
+      if (platform === "youtube") {
+        const missing = youtubeProblem({ title: own?.title ?? body.title, description: own?.description ?? body.description, madeForKids: body.madeForKids, aiContent: body.aiContent });
+        if (missing) throw new HttpError(400, "YOUTUBE", missing);
+      }
       if (!mediaUrl && !text) throw new HttpError(400, "INVALID", "Write something or add media.");
     }
     return {
@@ -42,6 +47,7 @@ export const POST = guardWorkspace({ body: createPost, limit: { name: "post-crea
       mediaUrl,
       options: {
         title: own?.title, hashtags: own?.tags ?? body.tags, privacy: body.privacy, categoryId: body.categoryId, madeForKids: body.madeForKids,
+        ...(platform === "youtube" ? { aiContent: body.aiContent } : {}),
         disableComment: body.disableComment, disableDuet: body.disableDuet, disableStitch: body.disableStitch,
       },
     };
@@ -49,7 +55,7 @@ export const POST = guardWorkspace({ body: createPost, limit: { name: "post-crea
 
   // The plan's monthly posts per channel, and whether the trial is still on.
   if (!draft) {
-    await requirePosting(workspace.id, targets.map((t) => ({ accountId: t.socialAccountId, at: scheduledAt! })));
+    await requirePosting(workspace.id, targets.map((t) => ({ accountId: t.socialAccountId, at: scheduledAt!, platform: t.platform })));
     // An AI-made picture uses one of the plan's AI posts when it is scheduled, once.
     await chargeAiPosts(workspace.id, user.id, targets.map((t) => t.mediaUrl));
   }

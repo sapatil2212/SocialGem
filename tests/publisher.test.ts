@@ -88,6 +88,20 @@ describe.skipIf(!local)("publisher (local MySQL, stand-in platforms)", async () 
     expect(sent).toHaveLength(6);
   });
 
+  it("sends YouTube everything it asked for, with the AI note when there is altered content", async () => {
+    const yt = await db.socialAccount.create({ data: { workspaceId: w.id, platform: "YOUTUBE", name: "Channel", muapiAccountId: 12, claimKey: "youtube:c1" } });
+    for (const aiContent of [true, false]) {
+      await dataFor(w.id).posts.create({
+        createdById: w.userId, requestKey: `yt-${aiContent}-key`, title: "", caption: "", mediaUrl: "https://app.example.com/m/v.mp4", tag: null, scheduledAt: new Date(Date.now() - 1000), draft: false,
+        targets: [{ platform: "youtube", socialAccountId: yt.id, caption: "What is new", mediaUrl: "", options: { title: "Monsoon menu", hashtags: "chai, pune cafe", privacy: "unlisted", categoryId: "27", madeForKids: !aiContent, aiContent } }],
+      });
+    }
+    await publishDue();
+    const sentFor = (kids: boolean) => sent.find((s) => s.body.made_for_kids === kids)!;
+    expect(sentFor(false)).toMatchObject({ path: "/api/v1/youtube-publish", body: { account_id: 12, title: "Monsoon menu", privacy: "unlisted", category_id: "27", description: "What is new\n\nThis video contains altered or AI-generated content." } });
+    expect(sentFor(true).body.description).toBe("What is new");
+  });
+
   it("follows an accepted send until it is published", async () => {
     await due("facebook", w.fb);
     await publishDue();

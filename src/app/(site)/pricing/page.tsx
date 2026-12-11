@@ -3,7 +3,7 @@ import { Check, CreditCard, Film, Minus, RefreshCcw, ShieldCheck, Sparkles } fro
 import { Faq } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import PricingPlans from "@/components/site/PricingPlans";
-import { PLANS, TRIAL, TRIAL_DAYS, inr, priceParts } from "@/lib/plans";
+import { NETWORK_NAMES, PLANS, TRIAL, TRIAL_DAYS, inr, priceParts } from "@/lib/plans";
 
 export const metadata = {
   title: "Pricing",
@@ -36,6 +36,7 @@ const GROUPS: { title: string; rows: { label: string; cells: Cell[] }[] }[] = [
     title: "Publishing",
     rows: [
       row("Social profiles", (p) => String(p.limits.channels)),
+      row("Networks", (p) => (p.limits.networks ? p.limits.networks.map((n) => NETWORK_NAMES[n]).join(", ") : "All available")),
       row("Approval before posting", () => true),
       row("Content calendar", () => true),
     ],

@@ -1,7 +1,7 @@
 import type { Platform, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { TRIAL, TRIAL_DAYS, planNamed, type Plan } from "@/lib/plans";
-import { toPlatform } from "./data";
+import { NETWORK_NAMES, TRIAL, TRIAL_DAYS, planNamed, type Plan } from "@/lib/plans";
+import { fromPlatform, toPlatform } from "./data";
 import { HttpError } from "./errors";
 
 // What a billing account may do on its plan: a 7-day free trial from sign-up, then a paid plan.
@@ -41,16 +41,27 @@ const monthOf = (at: Date) => {
 
 export const ended = () => new HttpError(402, "TRIAL_ENDED", "Your free trial or plan has ended. Choose a plan in Plans & billing to keep going.");
 
+const onPlan = (plan: Plan, platform: string) => !plan.limits.networks || (plan.limits.networks as string[]).includes(platform);
+const notOnPlan = (plan: Plan) =>
+  new HttpError(402, "NETWORK_LIMIT", `The ${plan.key === "trial" ? "free trial" : `${plan.name} plan`} works with ${new Intl.ListFormat("en").format((plan.limits.networks ?? []).map((n) => NETWORK_NAMES[n]))}. Upgrade to Growth in Plans & billing for other networks.`);
+
+/** The networks this workspace's plan may use, or null for every one. */
+export async function allowedNetworks(workspaceId: string) {
+  if (!billingEnforced()) return null;
+  return (await entitlementOf(await billingOfWorkspace(workspaceId))).plan.limits.networks;
+}
+
 /**
- * Before posts are scheduled: refuses when the trial has ended, or when the account would go
- * over its plan's posts for a month.
+ * Before posts are scheduled: refuses when the trial has ended, when the plan does not include
+ * the network, or when the account would go over its plan's posts for a month.
  * `except` is a post being moved, so it is not counted twice.
  */
-export async function requirePosting(workspaceId: string, items: { accountId: string | null; at: Date }[], except?: string) {
+export async function requirePosting(workspaceId: string, items: { accountId: string | null; at: Date; platform?: string }[], except?: string) {
   if (!billingEnforced() || !items.length) return;
   const billing = await billingOfWorkspace(workspaceId);
   const ent = await entitlementOf(billing);
   if (ent.state === "expired") throw ended();
+  if (items.some((i) => i.platform && !onPlan(ent.plan, i.platform))) throw notOnPlan(ent.plan);
   if (ent.plan.limits.ownPosts === null) return;
   const limit = ent.plan.limits.ownPosts + ent.plan.limits.aiPosts;
   const ids = await workspacesOf(billing);
@@ -83,6 +94,7 @@ export async function requireChannelSlot(workspaceId: string, platform: string) 
   const billing = await billingOfWorkspace(workspaceId);
   const ent = await entitlementOf(billing);
   if (ent.state === "expired") throw ended();
+  if (!onPlan(ent.plan, platform)) throw notOnPlan(ent.plan);
   const same = await prisma.socialAccount.count({ where: { workspaceId, platform: toPlatform(platform) } });
   if (same) return;
   if ((await channelsInUse(billing)) >= ent.plan.limits.channels) throw channelsFull(ent.plan);
@@ -94,12 +106,13 @@ const channelsFull = (plan: Plan) => new HttpError(402, "CHANNEL_LIMIT", `The ${
 /** Before switched-off channels are turned back on: each one takes a place again. */
 export async function requireChannelRoom(workspaceId: string, which: { id: string } | { platform: Platform }) {
   if (!billingEnforced()) return;
-  const adding = await prisma.socialAccount.count({ where: { workspaceId, status: "DISCONNECTED", ...which } });
-  if (!adding) return;
+  const adding = await prisma.socialAccount.findMany({ where: { workspaceId, status: "DISCONNECTED", ...which }, select: { platform: true } });
+  if (!adding.length) return;
   const billing = await billingOfWorkspace(workspaceId);
   const ent = await entitlementOf(billing);
   if (ent.state === "expired") throw ended();
-  if ((await channelsInUse(billing)) + adding > ent.plan.limits.channels) throw channelsFull(ent.plan);
+  if (adding.some((a) => !onPlan(ent.plan, fromPlatform(a.platform)))) throw notOnPlan(ent.plan);
+  if ((await channelsInUse(billing)) + adding.length > ent.plan.limits.channels) throw channelsFull(ent.plan);
 }
 
 /** Whether a sign-in may save this account: one that is already on always may, a new one needs a free place. */
@@ -153,6 +166,7 @@ export async function workspacePlan(workspaceId: string, userId: string) {
     enforced: billingEnforced(),
     owner: billingAccount.ownerUserId === userId,
     plan: { key: ent.plan.key, name: ent.plan.name, state: ent.state, endsAt: ent.endsAt.toISOString() },
+    networks: l.networks,
     posts: { used: used.posts, limit: l.ownPosts === null ? null : l.ownPosts + l.aiPosts },
     channels: { used: used.channels, limit: l.channels },
     tokens: { used: tokensOf(ent.plan, used.aiUsd), limit: l.aiTokens },

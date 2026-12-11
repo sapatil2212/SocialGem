@@ -9,6 +9,7 @@ import { FiEdit2, FiExternalLink, FiTrash2, FiX } from "react-icons/fi";
 import { askConfirm, showAlert } from "@/components/ui/confirm";
 import ContentCalendar from "@/components/calendar/ContentCalendar";
 import PostComposerModal from "@/components/composer/PostComposerModal";
+import { youtubeStudioUrl } from "@/lib/youtube";
 
 export default function CalendarPage() {
   const { status } = useSession();
@@ -295,6 +296,17 @@ export default function CalendarPage() {
                       <FiTrash2 /> Delete
                     </button>
                     <div className="flex items-center gap-2">
+                      {viewingPost.aiContent && youtubeStudioUrl(viewingPost.publishedUrl) && (
+                        <a
+                          href={youtubeStudioUrl(viewingPost.publishedUrl)}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Switch on the altered content label in YouTube Studio"
+                          className="px-3 py-1.5 rounded-lg text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 transition-colors flex items-center gap-1.5"
+                        >
+                          <FiExternalLink /> Label as altered
+                        </a>
+                      )}
                       {viewingPost.publishedUrl && (
                         <a
                           href={viewingPost.publishedUrl}

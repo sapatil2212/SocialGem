@@ -5,6 +5,7 @@ import { chargeAiPosts } from "@/server/credits";
 import { requirePosting } from "@/server/plan";
 import { nudgePublisher } from "@/server/publisher";
 import { updatePost } from "@/server/schemas";
+import { youtubeProblem } from "@/lib/youtube";
 
 const locked = () => new HttpError(409, "LOCKED", "This post has already been sent, so it cannot be changed. Duplicate it instead.");
 
@@ -36,13 +37,19 @@ export const PATCH = guardWorkspace({ body: updatePost, limit: { name: "post-edi
     const media = body.mediaUrl ?? shown.mediaUrl;
     const problem = mediaProblem(platform, media, body.title ?? shown.title);
     if (problem) throw new HttpError(400, "INVALID", problem);
+    // Moving a video that is already scheduled does not ask again; anything else needs YouTube's answers.
+    const moving = current.status === "SCHEDULED" && body.title === undefined && body.description === undefined;
+    if (platform === "youtube" && !moving) {
+      const missing = youtubeProblem({ title: body.title ?? shown.title, description: body.description ?? shown.description, madeForKids: body.madeForKids ?? shown.madeForKids, aiContent: body.aiContent ?? shown.aiContent });
+      if (missing) throw new HttpError(400, "YOUTUBE", now ? `${missing} Edit the post to add this.` : missing);
+    }
     if (!media && !(body.description ?? shown.description).trim() && !(body.title ?? shown.title).trim()) throw new HttpError(400, "INVALID", "Write something or add media.");
-    await requirePosting(workspace.id, [{ accountId: accountId ?? null, at: time! }], current.id);
+    await requirePosting(workspace.id, [{ accountId: accountId ?? null, at: time!, platform }], current.id);
     await chargeAiPosts(workspace.id, user.id, [media]);
   }
 
-  const { privacy, categoryId, madeForKids, disableComment, disableDuet, disableStitch } = body;
-  const options = Object.fromEntries(Object.entries({ privacy, categoryId, madeForKids, disableComment, disableDuet, disableStitch }).filter(([, v]) => v !== undefined));
+  const { privacy, categoryId, madeForKids, aiContent, disableComment, disableDuet, disableStitch } = body;
+  const options = Object.fromEntries(Object.entries({ privacy, categoryId, madeForKids, aiContent, disableComment, disableDuet, disableStitch }).filter(([, v]) => v !== undefined));
   const updated = await posts.update(current, {
     title: body.title, caption: body.description, hashtags: body.tags,
     // Unchanged media keeps following the post.

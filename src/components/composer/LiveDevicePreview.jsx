@@ -116,19 +116,16 @@ export default function LiveDevicePreview({
           <div className="w-full max-w-[340px] mx-auto bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden text-zinc-900 dark:text-zinc-100 shadow-md animate-fade-in">
             {/* Video Thumbnail */}
             <div className="relative aspect-video bg-black overflow-hidden group">
-              <img
-                src={displayMedia}
-                alt="YouTube Thumbnail"
-                className="w-full h-full object-cover"
-              />
+              {/\.(mp4|mov|m4v|webm)(\?|#|$)/i.test(mediaUrl) ? (
+                <video src={mediaUrl} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+              ) : (
+                <img src={displayMedia} alt="YouTube Thumbnail" className="w-full h-full object-cover" />
+              )}
               <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
                 <div className="w-10 h-10 rounded-full bg-red-600/90 text-white flex items-center justify-center shadow-lg">
                   <FiPlay className="text-base ml-0.5 fill-current" />
                 </div>
               </div>
-              <span className="absolute bottom-1.5 right-1.5 bg-black/85 text-white text-[9px] font-mono px-1.5 py-0.5 rounded font-semibold">
-                12:45
-              </span>
             </div>
 
             {/* Video Content & Metadata */}

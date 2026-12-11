@@ -28,8 +28,9 @@ const optionFields = {
   disableDuet: z.boolean().optional(),
   disableStitch: z.boolean().optional(),
   madeForKids: z.boolean().optional(),
+  aiContent: z.boolean().optional(),
   categoryId: z.string().max(10).nullish(),
-  privacy: z.string().max(40).optional(),
+  privacy: z.enum(["public", "unlisted", "private"]).optional(),
   customTag: z.string().trim().max(40).nullish(),
   tagColor: color.nullish(),
 };

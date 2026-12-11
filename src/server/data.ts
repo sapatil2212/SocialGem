@@ -20,7 +20,7 @@ const STATUS: Record<TargetStatus, string> = {
 
 const include = { media: true, socialAccount: true, post: { include: { media: true, tag: true } } } satisfies Prisma.PostTargetInclude;
 type Full = Prisma.PostTargetGetPayload<{ include: typeof include }>;
-export type TargetOptions = { title?: string; hashtags?: string; privacy?: string; categoryId?: string | null; madeForKids?: boolean; disableComment?: boolean; disableDuet?: boolean; disableStitch?: boolean };
+export type TargetOptions = { title?: string; hashtags?: string; privacy?: string; categoryId?: string | null; madeForKids?: boolean; aiContent?: boolean; disableComment?: boolean; disableDuet?: boolean; disableStitch?: boolean };
 
 const mediaLink = (m: MediaAsset | null) => (m && !m.deletedAt ? (m.sourceUrl ?? (m.objectKey && process.env.MEDIA_PUBLIC_URL ? `${process.env.MEDIA_PUBLIC_URL}/${m.objectKey}` : "")) : "");
 
@@ -40,6 +40,9 @@ function showTarget(t: Full) {
     customTag: t.post.tag?.name ?? null,
     tagColor: t.post.tag?.color ?? null,
     privacy: options.privacy ?? "public",
+    categoryId: options.categoryId ?? null,
+    madeForKids: options.madeForKids ?? null,
+    aiContent: options.aiContent ?? null,
     scheduledAt: t.scheduledAt ?? t.createdAt,
     status: STATUS[t.status],
     publishedUrl: t.publishedUrl,
