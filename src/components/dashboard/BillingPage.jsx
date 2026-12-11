@@ -37,7 +37,7 @@ function Meter({ label, used, limit, hint }) {
     <div className="grid gap-1.5">
       <div className="flex items-baseline justify-between gap-2 text-sm">
         <span>{label}</span>
-        <span className="text-muted-ink tabular-nums">{limit ? `${used} of ${limit}` : used}</span>
+        <span className="text-muted-ink tabular-nums">{limit ? `${used.toLocaleString("en-IN")} of ${limit.toLocaleString("en-IN")}` : used}</span>
       </div>
       <div aria-hidden className="h-2 overflow-hidden rounded-full bg-tint-strong">
         <div className={cn("h-full rounded-full transition-[width] duration-700", pct >= 90 ? "bg-destructive" : pct >= 70 ? "bg-amber-500" : "bg-brand")} style={{ width: limit ? `${Math.max(pct, 2)}%` : "0%" }} />
@@ -149,8 +149,8 @@ export default function BillingPage() {
         <div className={cn("flex flex-wrap items-center gap-3 rounded-2xl border p-4", expired ? "border-destructive/40 bg-destructive/5" : "border-brand/30 bg-tint")}>
           <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", expired ? "bg-destructive/10 text-destructive" : "bg-brand text-white")}>{expired ? <CircleAlert aria-hidden className="size-5" /> : <Sparkles aria-hidden className="size-5" />}</span>
           <div className="min-w-0 flex-1">
-            <p className="font-semibold">{expired ? "Your free trial has ended" : `${daysLeft} ${daysLeft === 1 ? "day" : "days"} left in your free trial`}</p>
-            <p className="text-sm text-muted-ink">{expired ? "Choose a plan to keep scheduling posts and using AI." : `You have everything in Starter until ${date(plan.periodEnd)}. No card needed.`}</p>
+            <p className="font-semibold">{expired ? "Your free trial or plan has ended" : `${daysLeft} ${daysLeft === 1 ? "day" : "days"} left in your free trial`}</p>
+            <p className="text-sm text-muted-ink">{expired ? "Choose a plan to keep scheduling posts and using AI." : `You have ${limits.aiPosts} posts and ${limits.aiTokens.toLocaleString("en-IN")} AI tokens until ${date(plan.periodEnd)}. No card needed.`}</p>
           </div>
           <button type="button" onClick={() => document.getElementById("plans")?.scrollIntoView({ behavior: "smooth" })} className={btn.primary}><Rocket aria-hidden className="size-4" /> Choose a plan</button>
         </div>
@@ -183,8 +183,9 @@ export default function BillingPage() {
             )}
             <div className="grid gap-5 md:grid-cols-2">
               <Meter label="Social profiles" used={usage?.channels ?? 0} limit={limits?.channels} hint="Across all your workspaces." />
-              <Meter label="Scheduled posts this month" used={usage?.posts ?? 0} limit={limits?.ownPosts == null ? undefined : limits.ownPosts + limits.aiPosts} hint={limits?.ownPosts == null ? "Unlimited on your plan." : `${limits.ownPosts} of your own posts plus ${limits.aiPosts} AI posts a month.`} />
-              <Meter label="AI posts" used={usage?.aiPosts ?? 0} limit={usage?.aiPostsAllowed} hint={`Used when you approve or schedule one. ${usage?.imageRetriesLeft ? `${usage.imageRetriesLeft} free image ${usage.imageRetriesLeft === 1 ? "retry" : "retries"} left on posts you started. ` : ""}Resets on the 1st.`} />
+              <Meter label="Scheduled posts this month" used={usage?.posts ?? 0} limit={limits?.ownPosts == null ? undefined : limits.ownPosts + limits.aiPosts} hint={limits?.ownPosts == null ? "Unlimited on your plan." : `${limits.ownPosts + limits.aiPosts} posts a month on your plan.`} />
+              <Meter label="AI posts" used={usage?.aiPosts ?? 0} limit={usage?.aiPostsAllowed} hint="Used when you approve or schedule one. Resets on the 1st." />
+              <Meter label="AI tokens" used={usage?.aiTokens ?? 0} limit={limits?.aiTokens} hint="Used by every AI image and caption. Resets on the 1st." />
               {usage?.videosAllowed ? <Meter label="Video posts" used={usage.videos} limit={usage.videosAllowed} hint={usage.premiumAllowed ? `${usage.premium} of ${usage.premiumAllowed} premium videos used.` : "Standard quality."} /> : null}
               <div className="grid content-start gap-2">
                 <div className="flex items-center justify-between rounded-xl bg-tint/60 px-3.5 py-2.5 text-sm"><span className="flex items-center gap-2"><Send aria-hidden className="size-4 text-brand-ink" /> Posts this month</span><b className="tabular-nums">{usage?.posts ?? 0}</b></div>
@@ -229,9 +230,8 @@ export default function BillingPage() {
                 </div>
                 <p className="mt-4 flex items-baseline gap-1.5"><span className="text-3xl font-semibold tracking-tight">{price}</span><span className="text-sm text-muted-ink">/ month</span></p>
                 <p className="text-xs text-muted-ink">{perPost} · + 18% GST</p>
-                <dl className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-tint/60 p-2.5 text-center">
+                <dl className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-tint/60 p-2.5 text-center">
                   <div><dd className="font-semibold">{p.limits.aiPosts}</dd><dt className="text-[11px] text-muted-ink">AI posts</dt></div>
-                  <div><dd className="font-semibold">{p.limits.videoPosts || "—"}</dd><dt className="text-[11px] text-muted-ink">Videos</dt></div>
                   <div><dd className="font-semibold">{p.limits.channels}</dd><dt className="text-[11px] text-muted-ink">Profiles</dt></div>
                 </dl>
                 <ul className="mt-4 mb-5 grid gap-2">

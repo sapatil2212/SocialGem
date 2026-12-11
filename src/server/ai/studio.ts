@@ -7,9 +7,9 @@ import { HttpError, isUniqueClash, notFound } from "../errors";
 import { enabledPlatforms, platformKey, VIDEO_ONLY } from "../muapi";
 import { PLATFORM_KEYS } from "../schemas";
 import { chargeAiPosts, withAiPost } from "../credits";
-import { requirePosting } from "../plan";
+import { aiAllowance, requirePosting } from "../plan";
 import type { CurrentWorkspace } from "../workspaces";
-import { askJson, askWeb, claudeReady, host, monthlyLimit, spentThisMonth, type Actor } from "./client";
+import { askJson, askWeb, claudeReady, host, type Actor } from "./client";
 import { geminiReady, imageReady, IMAGE_USD, makeImage } from "./images";
 import { keepExtras } from "../creative/brand-context";
 import { brandShape, CAPTION_MAX, planShape, researchShape, tidyBrand, tidyTags, writeShape, type Brand, type Research } from "./shapes";
@@ -276,12 +276,12 @@ async function imagesJob({ actor, workspace, step }: Run, input: Extract<JobInpu
 export async function studioState(workspace: CurrentWorkspace) {
   await clearStale(workspace.id);
   const where = { workspaceId: workspace.id };
-  const [brand, research, plans, job, spent] = await Promise.all([
+  const [brand, research, plans, job, budget] = await Promise.all([
     prisma.brandProfile.findUnique({ where }),
     prisma.contentResearch.findFirst({ where, orderBy: { createdAt: "desc" } }),
     prisma.contentPlan.findMany({ where, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, title: true, startDay: true, days: true, createdAt: true, _count: { select: { ideas: true } } } }),
     prisma.aiJob.findFirst({ where, orderBy: { createdAt: "desc" } }),
-    spentThisMonth(workspace.id),
+    aiAllowance(workspace.id),
   ]);
   return {
     ready: { claude: claudeReady(), gemini: geminiReady(), image: imageReady() },
@@ -293,7 +293,7 @@ export async function studioState(workspace: CurrentWorkspace) {
     research: research && { data: research.data, region: research.region, createdAt: research.createdAt },
     plans: plans.map(({ _count, ...p }) => ({ ...p, posts: _count.ideas })),
     job: job && showJob(job),
-    budget: { spent, limit: monthlyLimit() },
+    budget,
     imageUsd: IMAGE_USD,
   };
 }

@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { ArrowRight, Layers, PenLine, Send } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import HeroStage, { NetworkStrip } from "@/components/site/HeroStage";
 import Showcase from "@/components/site/Showcase";
-import FlowDemo from "@/components/site/FlowDemo";
 import Features, { Roles } from "@/components/site/Features";
 import Flight from "@/components/site/Flight";
 import PlatformTable from "@/components/site/PlatformTable";
@@ -17,11 +16,6 @@ export const metadata = {
   description: "Plan, create and schedule social posts from one calendar. Built for shops, clinics, freelancers and small agencies.",
 };
 
-const STEPS = [
-  { Icon: PenLine, title: "Write the idea once", text: "Start with one caption and one photo or video." },
-  { Icon: Layers, title: "Shape it per channel", text: "Adjust the wording and see each limit before you schedule." },
-  { Icon: Send, title: "Place it on the week", text: "Pick a time, drag to move it, and keep the whole plan in view." },
-];
 
 export default function LandingPage() {
   return (
@@ -38,29 +32,11 @@ export default function LandingPage() {
         <Features />
       </section>
 
-      <section className="sg-section sg-tint overflow-hidden">
-        <div className="sg-wrap">
-          <header className="sg-head reveal">
-            <h2>One idea, <em className="accent gradient-text">every channel</em></h2>
-            <p>Run the sample and watch a single post split into versions.</p>
-          </header>
-          <ol className="mb-10 grid gap-5 md:grid-cols-3">
-            {STEPS.map(({ Icon, title, text }, i) => (
-              <li key={title} className="reveal flex gap-4" style={{ "--reveal-delay": `${i * 80}ms` }}>
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand text-white"><Icon aria-hidden className="size-5" /></span>
-                <div><h3 className="!text-[1.05rem]">{title}</h3><p className="mt-1 text-muted-ink">{text}</p></div>
-              </li>
-            ))}
-          </ol>
-          <FlowDemo />
-        </div>
-      </section>
-
 
       <div id="reliability" className="sg-tint"><Flight /></div>
 
       <section className="sg-section sg-wrap">
-        <header className="sg-head reveal"><h2>Built around <em className="accent gradient-text">how you work</em></h2></header>
+        <header className="sg-head reveal"><h2>Built around <em className="accent gradient-text">how you work</em></h2><p>Pick your kind of business to see a sample week.</p></header>
         <Roles />
       </section>
 
@@ -68,7 +44,7 @@ export default function LandingPage() {
         <div className="sg-wrap">
           <header className="sg-head reveal">
             <h2>What each platform accepts</h2>
-            <p>Filter by what you post, or sort by caption length.</p>
+            <p>Sort by platform name or caption length.</p>
           </header>
           <PlatformTable />
         </div>

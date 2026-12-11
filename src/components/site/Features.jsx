@@ -1,10 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { Tabs } from "radix-ui";
+import { ArrowRight, CalendarCheck, CircleAlert, FilePenLine, PenTool, Stethoscope, Store, Users } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { FaFacebook, FaInstagram } from "react-icons/fa";
+import { FaFacebook, FaInstagram, FaYoutube } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
 import { FiBriefcase, FiCheck, FiImage } from "react-icons/fi";
+import { Button } from "@/components/ui/button";
+import { TRIAL_DAYS } from "@/lib/plans";
 
 const VERSIONS = [
   { key: "fb", label: "Facebook", Icon: FaFacebook, text: "New frames are in. Drop by before 8 pm and our optician will help you choose." },
@@ -133,39 +138,146 @@ export default function Features() {
   );
 }
 
+const CHANNELS = {
+  fb: { name: "Facebook", Icon: FaFacebook, color: "#1877f2" },
+  ig: { name: "Instagram", Icon: FaInstagram, color: "#e4127b" },
+  yt: { name: "YouTube", Icon: FaYoutube, color: "#ff0000" },
+};
+const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+// Sample businesses shown on the landing page.
 const ROLES = [
-  { key: "shop", label: "Shops and cafés", title: "Plan on Monday, serve all week", points: ["Line up offers before the rush", "Reuse photos you already have", "Post while you are at the counter"], quote: "Monsoon menu is here. Open till 10 tonight.", color: "#e0762d" },
-  { key: "clinic", label: "Clinics", title: "Stay visible between appointments", points: ["Share camps and timings early", "Keep a steady, calm presence", "Check every post before it goes"], quote: "Free check-ups for children this Saturday.", color: "#6d28d9" },
-  { key: "free", label: "Freelancers", title: "Show your work without losing a day", points: ["Batch a month in one sitting", "Adjust tone for each platform", "Export your posts any time"], quote: "Three logos, one brief. Here is how we chose.", color: "#178a63" },
-  { key: "agency", label: "Small agencies", title: "Every client in its own space", points: ["Accounts never mix between clients", "Set a timezone per brand", "See failures across clients"], quote: "Client calendar ready for November.", color: "#b8407a" },
+  {
+    key: "shop", label: "Shops and cafés", Icon: Store,
+    title: "Plan on Monday, serve all week",
+    lead: "Sit down once with your chai, line up the week, then get back to your customers.",
+    points: [
+      ["Line up offers before the rush", "Schedule the weekend deal while the shop is still quiet."],
+      ["Reuse photos you already have", "Keep your best shots in one library and pick from it."],
+      ["Post while you are at the counter", "Scheduled posts go out on time without you."],
+    ],
+    account: "Filter & Co.", kind: "Café",
+    posts: [
+      { day: "Mon", time: "9:00 am", text: "Monsoon menu is here. Open till 10 tonight.", on: ["fb", "ig"], status: "Scheduled" },
+      { day: "Wed", time: "5:30 pm", text: "Ginger chai and masala toast, the rainy day pair.", on: ["ig"], status: "Scheduled" },
+      { day: "Sat", time: "11:00 am", text: "Weekend special: two filter coffees, one free bun.", on: ["fb", "ig"], status: "Scheduled" },
+    ],
+  },
+  {
+    key: "clinic", label: "Clinics", Icon: Stethoscope,
+    title: "Stay visible between appointments",
+    lead: "Keep patients informed with a steady plan you have read and checked yourself.",
+    points: [
+      ["Share camps and timings early", "Tell families about a check-up day well ahead."],
+      ["Keep a steady, calm presence", "A few helpful posts a week, spaced out for you."],
+      ["Check every post before it goes", "Leave it as a draft until you are happy with it."],
+    ],
+    account: "Aarogya Dental", kind: "Dental clinic",
+    posts: [
+      { day: "Tue", time: "10:00 am", text: "Free check-ups for children this Saturday.", on: ["fb", "ig"], status: "Scheduled" },
+      { day: "Thu", time: "6:00 pm", text: "Two minutes, twice a day. A simple brushing guide.", on: ["ig", "yt"], status: "Draft" },
+      { day: "Fri", time: "9:30 am", text: "Open till 8 pm this week. Call to book a slot.", on: ["fb"], status: "Scheduled" },
+    ],
+  },
+  {
+    key: "free", label: "Freelancers", Icon: PenTool,
+    title: "Show your work without losing a day",
+    lead: "Finish the client work first. Your own posts are already planned.",
+    points: [
+      ["Batch a month in one sitting", "Fill the calendar once, then get on with client work."],
+      ["Adjust tone for each platform", "Edit one caption without touching the others."],
+      ["Move posts when plans change", "Drag a post to a better day on the calendar."],
+    ],
+    account: "Studio Rhea", kind: "Brand designer",
+    posts: [
+      { day: "Mon", time: "11:00 am", text: "Three logos, one brief. Here is how we chose.", on: ["ig"], status: "Scheduled" },
+      { day: "Thu", time: "7:00 pm", text: "From first sketch to shopfront in 40 seconds.", on: ["ig", "yt"], status: "Scheduled" },
+      { day: "Sun", time: "10:00 am", text: "Two project slots open for next month.", on: ["fb", "ig"], status: "Draft" },
+    ],
+  },
+  {
+    key: "agency", label: "Small agencies", Icon: Users,
+    title: "Every client in its own space",
+    lead: "Move between brands with confidence and catch problems before a client does.",
+    points: [
+      ["Accounts never mix between clients", "Each brand has its own channels, media and calendar."],
+      ["Set a timezone per brand", "Posts go out at the client's local time."],
+      ["See failures across clients", "Anything that needs attention is easy to spot."],
+    ],
+    account: "Northlight Media", kind: "3 client spaces",
+    posts: [
+      { day: "Tue", time: "9:00 am", client: "Meher Boutique", text: "Wedding season orders are open.", on: ["fb", "ig"], status: "Scheduled" },
+      { day: "Wed", time: "1:00 pm", client: "Filter & Co.", text: "Lunch thali, in one photo.", on: ["ig"], status: "Needs check" },
+      { day: "Fri", time: "6:30 pm", client: "Aarogya Dental", text: "Meet our new children's dentist.", on: ["fb", "yt"], status: "Scheduled" },
+    ],
+  },
 ];
+const STATUS = { Scheduled: [CalendarCheck, "is-ok"], Draft: [FilePenLine, "is-draft"], "Needs check": [CircleAlert, "is-warn"] };
+
+function SampleWeek({ role }) {
+  return (
+    <figure className="sg-week-card" aria-label={`Sample week for ${role.account}`}>
+      <figcaption>
+        <span className="sg-week-avatar" aria-hidden="true">{role.account[0]}</span>
+        <span className="sg-week-name"><strong>{role.account}</strong><small>{role.kind}</small></span>
+        <em>Sample week</em>
+      </figcaption>
+      <ol className="sg-week-days" aria-hidden="true">
+        {WEEK.map((d) => <li key={d} className={role.posts.some((p) => p.day === d) ? "is-on" : undefined}>{d}</li>)}
+      </ol>
+      <ul className="sg-week-posts">
+        {role.posts.map((post) => {
+          const [Icon, tone] = STATUS[post.status];
+          return (
+            <li key={post.text}>
+              <p className="sg-week-when"><strong>{post.day}</strong><span>{post.time}</span></p>
+              <div>
+                {post.client && <p className="sg-week-client">{post.client}</p>}
+                <p className="sg-week-text">{post.text}</p>
+                <p className="sg-week-meta">
+                  <span className="sg-week-on">
+                    {post.on.map((c) => {
+                      const { name, Icon: Logo, color } = CHANNELS[c];
+                      return <span key={c} title={name}><Logo aria-hidden="true" style={{ color }} /><span className="sr-only">{name}</span></span>;
+                    })}
+                  </span>
+                  <span className={`sg-week-status ${tone}`}><Icon aria-hidden="true" />{post.status}</span>
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </figure>
+  );
+}
 
 export function Roles() {
-  const [key, setKey] = useState("shop");
-  const role = ROLES.find((r) => r.key === key);
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="sg-roles">
-        <div className="sg-role-tabs" role="group" aria-label="Type of business">
-          {ROLES.map((r) => (
-            <button key={r.key} type="button" aria-pressed={r.key === key} onClick={() => setKey(r.key)}>
-              {r.key === key && <motion.i layoutId="role" aria-hidden="true" />}
-              <span>{r.label}</span>
-            </button>
-          ))}
-        </div>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={key} className="sg-role" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-            <div>
+    <Tabs.Root defaultValue="shop" className="sg-roles reveal">
+      <Tabs.List className="sg-role-tabs" aria-label="Type of business">
+        {ROLES.map(({ key, label, Icon }) => (
+          <Tabs.Trigger key={key} value={key}><Icon aria-hidden="true" />{label}</Tabs.Trigger>
+        ))}
+      </Tabs.List>
+      {/* All panels share one grid cell, so switching never moves the page. */}
+      <div className="sg-role-panels">
+        {ROLES.map((role) => (
+          <Tabs.Content key={role.key} value={role.key} forceMount className="sg-role">
+            <div className="sg-role-copy">
               <h3>{role.title}</h3>
-              <ul>{role.points.map((p) => <li key={p}><FiCheck aria-hidden="true" />{p}</li>)}</ul>
+              <p className="sg-role-lead">{role.lead}</p>
+              <ul>
+                {role.points.map(([name, detail]) => (
+                  <li key={name}><span className="sg-role-tick"><FiCheck aria-hidden="true" /></span><div><strong>{name}</strong><p>{detail}</p></div></li>
+                ))}
+              </ul>
+              <Button asChild size="lg" className="w-fit"><Link href="/signup">Start {TRIAL_DAYS}-day free trial <ArrowRight aria-hidden="true" /></Link></Button>
             </div>
-            <div className="sg-role-art" style={{ "--r": role.color }}>
-              <div className="sg-role-card"><b>9:00 am</b><p>{role.quote}</p><span><FaFacebook aria-hidden="true" /><FaInstagram aria-hidden="true" /> Scheduled</span></div>
-            </div>
-          </motion.div>
-        </AnimatePresence>
+            <div className="sg-role-art"><SampleWeek role={role} /></div>
+          </Tabs.Content>
+        ))}
       </div>
-    </MotionConfig>
+    </Tabs.Root>
   );
 }

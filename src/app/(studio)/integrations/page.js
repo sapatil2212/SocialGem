@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { FaFacebook, FaInstagram, FaLinkedin, FaPinterest, FaYoutube } from "react-icons/fa";
@@ -8,6 +9,7 @@ import { SiTiktok } from "react-icons/si";
 import { Check, CircleAlert, ExternalLink, Info, Layers, LoaderCircle, Pencil, PlugZap, Plus, Power, RefreshCw, Share2, TriangleAlert, X } from "lucide-react";
 import { announceAccounts, CONNECT_MESSAGES, onAccountsChanged, openConnect } from "@/lib/connect-client";
 import { inWorkspace } from "@/lib/workspace-client";
+import { usePlan } from "@/components/layout/PlanProvider";
 import { askConfirm } from "@/components/ui/confirm";
 import { Page, StatCard, StatGrid, btn } from "@/components/layout/PageKit";
 import { cn } from "@/lib/utils";
@@ -24,7 +26,6 @@ const PLATFORMS = [
 ];
 const UNAVAILABLE = { setup: "Not set up yet", off: "Not available yet", testing: "Not available yet" };
 const REFRESH = 20_000;
-// All Pages on these come through one Meta login, so they are switched off and on together.
 const SHARED_LOGIN = ["facebook", "instagram"];
 const OFFLINE = "We could not reach SocialGem. Check your internet connection.";
 
@@ -369,6 +370,10 @@ export default function ChannelsPage() {
   const unused = PLATFORMS.filter((p) => mineOf(p.key).length === 0).sort((a, b) => Number(states?.[b.key] === "ready") - Number(states?.[a.key] === "ready"));
   const nameOf = (key) => PLATFORMS.find((p) => p.key === key)?.name ?? "the platform";
   const busy = Boolean(pending);
+  // Places left on the plan, which every workspace on the account shares. The server has the last word.
+  const plan = usePlan();
+  const limited = plan?.enforced;
+  const full = Boolean(limited) && (plan.plan.state === "expired" || plan.channels.used >= plan.channels.limit);
   const loading = accounts === null && !problem;
   const value = (n) => (accounts === null ? "–" : n);
 
@@ -385,7 +390,7 @@ export default function ChannelsPage() {
       </div>
 
       <StatGrid>
-        <StatCard icon={Share2} label="Active channels" value={value(active)} tone="brand" loading={loading} />
+        <StatCard icon={Share2} label={limited ? "Profiles on your plan" : "Active channels"} value={limited ? `${plan.channels.used} / ${plan.channels.limit}` : value(active)} tone="brand" loading={loading} />
         <StatCard icon={CircleAlert} label="Need reconnecting" value={value(attention.length)} tone="amber" loading={loading} />
         <StatCard icon={PlugZap} label="Platforms in use" value={value(used.length)} tone="sky" loading={loading} />
         <StatCard icon={Layers} label="Platforms you can add" value={states && accounts ? unused.filter((p) => states[p.key] === "ready").length : "–"} tone="emerald" loading={loading} />
@@ -446,6 +451,15 @@ export default function ChannelsPage() {
           Scheduled posts for {attention.length === 1 ? "it" : "them"} will not go out until you sign in again.
         </Notice>
       )}
+      {full && (
+        <Notice
+          tone="info"
+          title={plan.plan.state === "expired" ? "Your plan has ended" : `All ${plan.channels.limit} social profiles on your ${plan.plan.name} plan are in use`}
+          actions={plan.owner && <Link href="/billing#plans" className={primary}>See plans</Link>}
+        >
+          {plan.plan.state === "expired" ? "Choose a plan to connect more channels." : "Switch one off to make room, or upgrade to connect more."}
+        </Notice>
+      )}
       {!canManage && <Notice tone="info">Only owners and admins can add or change channels. Ask one of them if something needs reconnecting.</Notice>}
 
       {loading && <Skeleton />}
@@ -491,7 +505,7 @@ export default function ChannelsPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         {shared && <PlatformSwitch platform={platform} accounts={mine} onDone={platformDone(platform.key)} />}
                         {ready && (
-                          <button type="button" className={small} disabled={busy} onClick={() => connect(platform.key)}>
+                          <button type="button" className={small} disabled={busy || full} title={full ? "No social profiles left on your plan" : undefined} onClick={() => connect(platform.key)}>
                             <Plus aria-hidden className="size-3.5" /> {shared ? "Add pages" : "Add another"}
                           </button>
                         )}
@@ -519,29 +533,47 @@ export default function ChannelsPage() {
 
           {unused.length > 0 && (
             <section aria-labelledby="add-channel" className="space-y-3">
-              <h2 id="add-channel" className="!text-sm !font-semibold">Add a channel</h2>
-              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {unused.map((platform) => {
-                  const state = states?.[platform.key];
-                  const ready = state === "ready";
-                  const waiting = pending?.key === platform.key;
-                  return (
-                    <li key={platform.key} className={cn(card, "flex flex-col gap-3 p-4", state && !ready && "border-dashed")}>
-                      <div className="flex items-center gap-3">
-                        <PlatformIcon platform={platform} muted={Boolean(state) && !ready} />
-                        <h3 className="min-w-0 flex-1 !text-sm !font-semibold">{platform.name}</h3>
-                        {state && !ready && <span className="rounded-full bg-tint px-2 py-0.5 text-xs font-medium whitespace-nowrap text-muted-ink">{UNAVAILABLE[state] ?? UNAVAILABLE.off}</span>}
-                      </div>
-                      <p className="flex-1 text-xs leading-relaxed text-muted-ink">{platform.text}</p>
-                      {ready && canManage && (
-                        <button type="button" className={cn(small, "w-full")} disabled={busy} aria-label={`Connect ${platform.name}`} onClick={() => connect(platform.key)}>
-                          {waiting ? <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" /> : <Plus aria-hidden className="size-3.5" />}
-                          {waiting ? "Waiting…" : "Connect"}
+              <h2 id="add-channel" className="!text-sm !font-semibold">Connect your favorite accounts</h2>
+              <ul className="grid grid-cols-4 gap-3 sm:grid-cols-6 md:grid-cols-7 lg:grid-cols-8 xl:grid-cols-10">
+                {unused
+                  .filter((platform) => !states || states[platform.key] === "ready")
+                  .map((platform) => {
+                    const waiting = pending?.key === platform.key;
+                    return (
+                      <li key={platform.key}>
+                        <button
+                          type="button"
+                          disabled={busy || !canManage || full}
+                          aria-label={`Connect ${platform.name}`}
+                          title={platform.name}
+                          onClick={() => connect(platform.key)}
+                          className={cn(
+                            "group flex w-full flex-col items-center gap-2 rounded-2xl border border-hairline bg-card p-3 transition-all",
+                            "hover:border-brand/40 hover:shadow-md hover:-translate-y-0.5",
+                            "disabled:pointer-events-none disabled:opacity-50",
+                            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
+                            waiting && "border-brand/40 bg-tint"
+                          )}
+                        >
+                          {waiting ? (
+                            <LoaderCircle
+                              aria-hidden
+                              className="size-8 animate-spin text-brand-ink motion-reduce:animate-none"
+                            />
+                          ) : (
+                            <platform.Icon
+                              aria-hidden
+                              className="size-8 transition-transform group-hover:scale-110 motion-reduce:transition-none"
+                              style={{ color: platform.color === "currentColor" ? undefined : platform.color }}
+                            />
+                          )}
+                          <span className="w-full truncate text-center text-[11px] font-medium leading-tight text-muted-ink group-hover:text-foreground">
+                            {waiting ? "Waiting…" : platform.name}
+                          </span>
                         </button>
-                      )}
-                    </li>
-                  );
-                })}
+                      </li>
+                    );
+                  })}
               </ul>
             </section>
           )}

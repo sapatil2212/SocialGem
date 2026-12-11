@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { Plan } from "@/lib/plans";
 import { HttpError } from "./errors";
-import { billingEnforced, entitlementOf } from "./plan";
+import { billingEnforced, ended, entitlementOf } from "./plan";
 
 // AI posts: how many a billing account has used this month, kept in LedgerEntry.
 //
@@ -13,9 +13,8 @@ import { billingEnforced, entitlementOf } from "./plan";
 //   CAPTURE), once per file, whichever month it is used in.
 // - Add-ons are GRANTs for the month.
 //
-// A plan's free retries are shared across the month: every (1 + retries) pictures made cost at
-// least one post, so making more than that uses up another post. Posts used are whichever is
-// higher: posts scheduled, or pictures made divided by (1 + retries).
+// As the pricing page says, an AI post is used when it is scheduled, not when it is made. Making
+// and retrying pictures uses AI tokens instead (src/server/plan.ts), and stops once no posts are left.
 // Everything is recorded always; refusals only happen when BILLING_ENFORCED=true.
 
 export type AiKind = "image" | "video" | "premium_video";
@@ -46,27 +45,24 @@ async function countsOf(db: Db, billingAccountId: string, period: string): Promi
 export function tally(plan: Plan, c: Counts) {
   const l = plan.limits;
   const used = {
-    image: Math.max(c.image.posted, Math.ceil(c.image.made / (1 + l.imageRetries))),
-    video: Math.max(c.video.posted, Math.ceil(c.video.made / (1 + l.videoRetries))),
-    // Premium video has no free retry.
-    premium_video: Math.max(c.premium_video.posted, c.premium_video.made),
+    image: c.image.posted,
+    video: c.video.posted,
+    premium_video: c.premium_video.posted,
   };
   const allowed = { posts: l.aiPosts + c.grants.image + c.grants.video, videos: l.videoPosts + c.grants.video, premium: l.premiumVideos };
   const posts = used.image + used.video + used.premium_video;
   const videos = used.video + used.premium_video;
-  // Free retries still in hand for the posts already started: made pictures not yet covered by a post.
-  const imageRetriesLeft = Math.max(0, used.image * (1 + l.imageRetries) - c.image.made);
-  return { used, allowed, posts, videos, premium: used.premium_video, imageRetriesLeft, made: { image: c.image.made, video: c.video.made, premium_video: c.premium_video.made } };
+  return { used, allowed, posts, videos, premium: used.premium_video, made: { image: c.image.made, video: c.video.made, premium_video: c.premium_video.made } };
 }
 
 const LABEL: Record<AiKind, string> = { image: "image", video: "video", premium_video: "premium video" };
 
 /** Why this would go over the plan, or null when it fits. */
 function overBy(plan: Plan, t: ReturnType<typeof tally>, kind: AiKind) {
-  if (kind !== "image" && t.allowed.videos === 0) return `The ${plan.name} plan makes images only. Upgrade to Growth in Plans & billing for video posts.`;
+  if (kind !== "image" && t.allowed.videos === 0) return "AI posts are made with images. To post a video, upload your own.";
   if (kind === "premium_video" && t.allowed.premium === 0) return `Premium video is on the Pro plan. Upgrade in Plans & billing, or make a standard video.`;
-  if (t.posts > t.allowed.posts) return `You have used all ${t.allowed.posts} AI posts on the ${plan.name} plan this month. Add 10 more in Plans & billing, or upgrade.`;
-  if (t.videos > t.allowed.videos) return `You have used all ${t.allowed.videos} video posts on the ${plan.name} plan this month. Add 5 more in Plans & billing, or upgrade.`;
+  if (t.posts > t.allowed.posts) return `You have used all ${t.allowed.posts} AI posts on the ${plan.name} plan this month. Upgrade in Plans & billing for more.`;
+  if (t.videos > t.allowed.videos) return `You have used all ${t.allowed.videos} video posts on the ${plan.name} plan this month. Upgrade in Plans & billing for more.`;
   if (t.premium > t.allowed.premium) return `You have used all ${t.allowed.premium} premium videos this month. Make a standard video instead.`;
   return null;
 }
@@ -90,14 +86,15 @@ export async function withAiPost<T>(actor: { workspaceId: string; userId: string
   const billingAccountId = await billingOf(actor.workspaceId);
   const ent = await entitlementOf(billingAccountId);
   const enforced = billingEnforced();
-  if (enforced && ent.state === "expired") throw new HttpError(402, "TRIAL_ENDED", "Your free trial has ended. Choose a plan in Plans & billing to keep making posts.");
+  if (enforced && ent.state === "expired") throw ended();
   const period = periodKey();
   const key = `gen:${randomUUID()}`;
 
   const held = await prisma.$transaction(async (tx) => {
     await lock(tx, billingAccountId);
     const c = await countsOf(tx, billingAccountId, period);
-    c[kind].made += 1;
+    // There must be a post left to use it in.
+    c[kind].posted += 1;
     const problem = overBy(ent.plan, tally(ent.plan, c), kind);
     if (problem && enforced) throw refuse(problem);
     return tx.ledgerEntry.create({ data: { billingAccountId, unit: "AI", type: "RESERVE", kind, amount: 1, periodKey: period, idempotencyKey: key, actorUserId: actor.userId, reason: "generate" }, select: { id: true } });
@@ -157,5 +154,5 @@ export async function grantAddOn(billingAccountId: string, addOn: "images10" | "
 /** This month's AI posts for the billing page. */
 export async function aiPostUsage(billingAccountId: string, plan: Plan) {
   const t = tally(plan, await countsOf(prisma, billingAccountId, periodKey()));
-  return { aiPosts: t.posts, aiPostsAllowed: t.allowed.posts, videos: t.videos, videosAllowed: t.allowed.videos, premium: t.premium, premiumAllowed: t.allowed.premium, imagesMade: t.made.image, imageRetriesLeft: t.imageRetriesLeft };
+  return { aiPosts: t.posts, aiPostsAllowed: t.allowed.posts, videos: t.videos, videosAllowed: t.allowed.videos, premium: t.premium, premiumAllowed: t.allowed.premium, imagesMade: t.made.image };
 }

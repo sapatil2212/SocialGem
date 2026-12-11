@@ -321,6 +321,24 @@ describe.skipIf(!local)("database rules (local MySQL)", async () => {
       expect(r.map((x) => x.result).sort()).toEqual(["connected", "expired"]);
       expect(await count(a)).toBe(2);
     });
+    it("saves only as many Pages as the plan has room for, and the rest after an upgrade", async () => {
+      process.env.BILLING_ENFORCED = "true";
+      try {
+        // The trial has 3 places and one is taken.
+        let s = await start(a);
+        remote = [page(910), page(911), page(912), page(913)];
+        expect((await finishConnect(a.userId, s.state)).result).toBe("limited");
+        expect(await attemptResult(a.id, a.userId, s.attempt)).toBe("limited");
+        expect(await count(a)).toBe(3);
+        const { billingAccountId } = await db.workspace.findUniqueOrThrow({ where: { id: a.id } });
+        await db.subscription.create({ data: { billingAccountId, provider: "RAZORPAY", providerRef: "sub_room", planKey: "growth", planSnapshot: {}, status: "ACTIVE", periodStart: new Date(), periodEnd: new Date(Date.now() + 864e5) } });
+        s = await start(a);
+        expect((await finishConnect(a.userId, s.state)).result).toBe("connected");
+        expect(await count(a)).toBe(5);
+      } finally {
+        delete process.env.BILLING_ENFORCED;
+      }
+    });
     it("reconnects the same row", async () => {
       let s = await start(a);
       remote = [page(800)];

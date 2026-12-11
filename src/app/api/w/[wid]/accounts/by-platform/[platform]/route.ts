@@ -2,6 +2,7 @@ import { z } from "zod";
 import { showAccount, syncAccounts } from "@/server/accounts";
 import { dataFor, toPlatform } from "@/server/data";
 import { guardWorkspace, HttpError } from "@/server/guard";
+import { requireChannelRoom } from "@/server/plan";
 
 // Facebook and Instagram Pages share one Meta login, so they are switched off and on together.
 // Only in SocialGem: MuAPI is never asked to disconnect anything.
@@ -21,6 +22,7 @@ export const DELETE = guardWorkspace(options, async ({ workspace, params }) => {
 
 export const POST = guardWorkspace(options, async ({ workspace, params }) => {
   const platform = platformOf(params.platform);
+  await requireChannelRoom(workspace.id, { platform });
   await dataFor(workspace.id).accounts.enablePlatform(platform);
   await syncAccounts(workspace, 0);
   return (await dataFor(workspace.id).accounts.listAll()).map(showAccount);

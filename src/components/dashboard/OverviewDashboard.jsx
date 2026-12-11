@@ -9,6 +9,7 @@ import { FaFacebook, FaInstagram, FaLinkedin, FaPinterest, FaYoutube } from "rea
 import { FaThreads, FaXTwitter } from "react-icons/fa6";
 import { SiTiktok } from "react-icons/si";
 import { inWorkspace } from "@/lib/workspace-client";
+import { aiMeter } from "@/lib/ai-usage";
 import { cn } from "@/lib/utils";
 import { Page, Segmented, StatCard, StatGrid, btn } from "@/components/layout/PageKit";
 import { Donut, Spark, StackedBars } from "@/components/dashboard/charts";
@@ -182,7 +183,8 @@ export default function OverviewDashboard() {
   const scheduledCount = upcoming.length;
   const spark = (key) => buckets.slice(0, days).map((b) => b[key]);
   const first = session?.user?.name?.trim().split(/\s+/)[0];
-  const aiPct = usage ? Math.min(100, (usage.spent / Math.max(0.01, usage.limit)) * 100) : 0;
+  const ai = aiMeter(usage);
+  const aiPct = ai.pct;
   const statusMax = Math.max(1, ...byStatus.map(([, n]) => n));
   const openCalendar = () => router.push("/calendar");
   const shownFeed = feed ?? (upcoming.length || !recent.length ? "next" : "results");
@@ -289,18 +291,18 @@ export default function OverviewDashboard() {
 
           <Card title="AI this month" action={<Link href="/studio" className="flex items-center gap-1 text-sm font-semibold text-brand-ink hover:underline">AI studio <ArrowRight aria-hidden className="size-4" /></Link>}>
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-2xl font-semibold tabular-nums">{usage ? `$${usage.spent.toFixed(2)}` : "—"}</span>
-              <span className="text-xs text-muted-ink tabular-nums">of {usage ? `$${usage.limit.toFixed(2)}` : "—"} · {Math.round(aiPct)}% used</span>
+              <span className="text-2xl font-semibold tabular-nums">{ai.used}</span>
+              <span className="text-xs text-muted-ink tabular-nums">of {ai.limit} {ai.unit} · {Math.round(aiPct)}% used</span>
             </div>
             <div aria-hidden className="mt-2 h-2.5 overflow-hidden rounded-full bg-tint-strong">
               <div className={cn("h-full rounded-full transition-[width] duration-700", aiPct >= 90 ? "bg-destructive" : aiPct >= 70 ? "bg-amber-500" : "bg-brand")} style={{ width: `${Math.max(aiPct, 2)}%` }} />
             </div>
-            <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
+            <dl className={cn("mt-4 grid gap-2 text-center", usage?.shared ? "grid-cols-2" : "grid-cols-3")}>
               {[
-                ["Tokens", usage ? Intl.NumberFormat(undefined, { notation: "compact" }).format(usage.tokens) : "—"],
+                !usage?.shared && ["Tokens", usage ? Intl.NumberFormat(undefined, { notation: "compact" }).format(usage.tokens) : "—"],
                 ["Images", usage?.images ?? "—"],
                 ["Resets", usage ? new Date(usage.resetsAt).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "—"],
-              ].map(([k, v]) => (
+              ].filter(Boolean).map(([k, v]) => (
                 <div key={k} className="rounded-xl bg-tint/60 px-2 py-2.5">
                   <dd className="text-sm font-semibold tabular-nums">{v}</dd>
                   <dt className="text-[11px] text-muted-ink">{k}</dt>

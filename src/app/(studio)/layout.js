@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import AppShell from "@/components/layout/AppShell";
+import PlanProvider from "@/components/layout/PlanProvider";
 import WorkspaceProvider from "@/components/layout/WorkspaceProvider";
 import { currentUser } from "@/server/guard";
 import { listWorkspaces } from "@/server/workspaces";
@@ -19,7 +20,7 @@ export default async function StudioLayout({ children }) {
 
   return (
     <WorkspaceProvider key={current.id} current={current} all={all}>
-      <AppShell>{children}</AppShell>
+      <PlanProvider><AppShell>{children}</AppShell></PlanProvider>
     </WorkspaceProvider>
   );
 }

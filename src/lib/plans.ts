@@ -3,22 +3,22 @@
 
 export type PlanKey = "trial" | "starter" | "growth" | "pro";
 export type Limits = {
-  /** Connected social profiles (Facebook, Instagram, X), across all workspaces. */
+  /** Connected social profiles (Facebook, Instagram, X, YouTube), across all workspaces. */
   channels: number;
-  /** AI-made posts a month: a caption and hashtags plus one image or one short video. */
+  /** AI-made posts a month: a caption and hashtags plus one image. */
   aiPosts: number;
-  /** How many of those posts may be videos. */
+  /** How many of those posts may be AI videos. Zero on every plan: we do not generate videos. */
   videoPosts: number;
   /** How many of the videos may be premium quality. */
   premiumVideos: number;
-  imageRetries: number;
-  videoRetries: number;
   /** Own (non-AI) posts a month; null is unlimited. */
   ownPosts: number | null;
   /** Claude premium writing: brand voice, carousel scripts and long posts. */
   premiumWriting: boolean;
   /** A ceiling on AI spend a month, in US dollars, set at the plan's worst case. Never shown as a selling point. */
   aiUsd: number;
+  /** AI tokens a month. Each image and caption uses some; shown to customers instead of a count of images left. */
+  aiTokens: number;
   members: number;
 };
 export type Plan = {
@@ -43,12 +43,12 @@ export const PLANS: Plan[] = [
   {
     key: "starter",
     name: "Starter",
-    priceMinor: 119_900,
-    annualMinor: 1_199_000,
+    priceMinor: 149_900,
+    annualMinor: 1_499_000,
     text: "For one business or a personal brand.",
     support: "Email",
-    limits: { channels: 3, aiPosts: 10, videoPosts: 0, premiumVideos: 0, imageRetries: 2, videoRetries: 0, ownPosts: 30, premiumWriting: false, aiUsd: 1.5, members: 1 },
-    features: ["10 AI posts a month (images)", "3 social profiles", "2 free retries per image post", "30 of your own scheduled posts a month", "Approval before posting", "Content calendar", "Email support"],
+    limits: { channels: 3, aiPosts: 30, videoPosts: 0, premiumVideos: 0, ownPosts: 0, premiumWriting: false, aiUsd: 1.5, aiTokens: 600_000, members: 1 },
+    features: ["30 posts a month, with AI images", "600,000 AI tokens a month", "3 social profiles (Facebook, Instagram, YouTube)", "AI captions and hashtags", "Approval before posting", "Content calendar", "Email support"],
   },
   {
     key: "growth",
@@ -59,8 +59,8 @@ export const PLANS: Plan[] = [
     badge: "Most popular",
     text: "For growing businesses that post every week.",
     support: "WhatsApp",
-    limits: { channels: 5, aiPosts: 30, videoPosts: 5, premiumVideos: 0, imageRetries: 3, videoRetries: 1, ownPosts: null, premiumWriting: true, aiUsd: 6, members: 1 },
-    features: ["30 AI posts a month", "Up to 5 video posts", "5 social profiles", "3 free retries per image, 1 per video", "Premium writing with Claude", "Unlimited own scheduled posts", "WhatsApp support"],
+    limits: { channels: 5, aiPosts: 60, videoPosts: 0, premiumVideos: 0, ownPosts: 0, premiumWriting: true, aiUsd: 3, aiTokens: 1_200_000, members: 1 },
+    features: ["60 posts a month, with AI images", "1,200,000 AI tokens a month", "5 social profiles", "AI captions and hashtags", "Premium writing with Claude", "Approval before posting", "Content calendar", "WhatsApp support"],
   },
   {
     key: "pro",
@@ -70,8 +70,8 @@ export const PLANS: Plan[] = [
     badge: "Best value",
     text: "For brands and agencies that post every day.",
     support: "Priority WhatsApp",
-    limits: { channels: 10, aiPosts: 60, videoPosts: 15, premiumVideos: 5, imageRetries: 3, videoRetries: 1, ownPosts: null, premiumWriting: true, aiUsd: 15, members: 3 },
-    features: ["60 AI posts a month", "Up to 15 video posts, 5 of them premium", "10 social profiles", "3 free retries per image, 1 per standard video", "Premium writing with Claude", "Unlimited own scheduled posts", "Priority WhatsApp support"],
+    limits: { channels: 10, aiPosts: 90, videoPosts: 0, premiumVideos: 0, ownPosts: 0, premiumWriting: true, aiUsd: 5, aiTokens: 2_000_000, members: 3 },
+    features: ["90 posts a month, with AI images", "2,000,000 AI tokens a month", "10 social profiles", "AI captions and hashtags", "Premium writing with Claude", "Approval before posting", "Content calendar", "Priority WhatsApp support"],
   },
 ];
 
@@ -81,17 +81,14 @@ export const TRIAL: Plan = {
   name: "Free trial",
   priceMinor: 0,
   annualMinor: 0,
-  text: `${TRIAL_DAYS} days free with 3 AI image posts. No card needed.`,
+  text: `${TRIAL_DAYS} days free with 3 posts and 50,000 AI tokens. No card needed.`,
   support: "Email",
-  limits: { channels: 3, aiPosts: 3, videoPosts: 0, premiumVideos: 0, imageRetries: 2, videoRetries: 0, ownPosts: 30, premiumWriting: false, aiUsd: 0.5, members: 1 },
-  features: [`${TRIAL_DAYS} days free`, "3 AI image posts", "3 social profiles", "No card needed"],
+  limits: { channels: 3, aiPosts: 3, videoPosts: 0, premiumVideos: 0, ownPosts: 0, premiumWriting: false, aiUsd: 0.5, aiTokens: 50_000, members: 1 },
+  features: [`${TRIAL_DAYS} days free`, "3 posts", "50,000 AI tokens", "3 social profiles", "No card needed"],
 };
 
-/** Add-ons for a month, before GST. */
-export const ADD_ONS = [
-  { key: "images10", name: "10 extra image posts", priceMinor: 69_900, text: "Added to this month. Each comes with the plan's free retries." },
-  { key: "videos5", name: "5 extra standard video posts", priceMinor: 79_900, text: "Growth and Pro. Each comes with one free retry." },
-] as const;
+/** There are no add-ons: a customer at a limit moves up to the next plan. */
+export const ADD_ONS = [] as const;
 
 // "team" was the old name of Pro: a subscription or sign-up saved with it still finds the plan.
 export const planNamed = (key: string | null | undefined): Plan | null => (key === "trial" ? TRIAL : PLANS.find((p) => p.key === (key === "team" ? "pro" : key)) ?? null);

@@ -1,9 +1,9 @@
 /** The small page a connect window lands on. It tells the Channels tab, then closes itself. */
 export function connectDonePage(result: string, signedIn: boolean) {
   const base = (process.env.APP_URL || process.env.NEXTAUTH_URL || "").replace(/\/$/, "");
-  const known = ["connected", "partial", "taken", "none", "expired", "failed"].includes(result) ? result : "failed";
+  const known = ["connected", "partial", "limited", "limit", "taken", "none", "expired", "failed"].includes(result) ? result : "failed";
   const next = signedIn ? `${base}/integrations?connect=${known}` : `${base}/login?next=/integrations`;
-  const heading = known === "connected" || known === "partial" ? "Connected" : "Not connected";
+  const heading = ["connected", "partial", "limited"].includes(known) ? "Connected" : "Not connected";
   // `known` and `next` come only from fixed values above.
   return new Response(
     `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width"><title>${heading}</title>

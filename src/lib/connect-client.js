@@ -5,6 +5,8 @@ export const ACCOUNTS_CHANNEL = "sg-accounts";
 export const CONNECT_MESSAGES = {
   connected: "Account connected.",
   partial: "Connected. Some accounts were skipped because another workspace is using them.",
+  limited: "Connected, but some accounts were skipped because your plan has no free profiles left. Upgrade, or switch one off and connect again.",
+  limit: "Not connected: all the social profiles on your plan are in use. Switch one off, or upgrade in Plans & billing.",
   taken: "That account is in use in another workspace. Disconnect it there, then connect it here.",
   none: "No new account was connected. If you chose one that was already listed, it stays as it was.",
   expired: "That sign-in link has expired. Please try again.",
@@ -110,7 +112,7 @@ export async function openConnect(platform, signal, onLink) {
     if (reply?.status === 404) return "expired";
     const result = reply?.ok ? (await reply.json().catch(() => null))?.result : null;
     if (result && result !== "waiting") {
-      if (result === "connected" || result === "partial") announceAccounts();
+      if (["connected", "partial", "limited"].includes(result)) announceAccounts();
       return result;
     }
     // Checked after asking, so a tab that slept past the deadline still hears about a success.

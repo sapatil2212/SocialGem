@@ -1,3 +1,4 @@
+import type { Platform, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { TRIAL, TRIAL_DAYS, planNamed, type Plan } from "@/lib/plans";
 import { toPlatform } from "./data";
@@ -38,11 +39,11 @@ const monthOf = (at: Date) => {
   return { start, end: new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1)) };
 };
 
-const ended = () => new HttpError(402, "TRIAL_ENDED", "Your free trial has ended. Choose a plan in Plans & billing to keep posting.");
+export const ended = () => new HttpError(402, "TRIAL_ENDED", "Your free trial or plan has ended. Choose a plan in Plans & billing to keep going.");
 
 /**
  * Before posts are scheduled: refuses when the trial has ended, or when the account would go
- * over its scheduled posts for a month (Starter and the trial only: own posts plus AI posts).
+ * over its plan's posts for a month.
  * `except` is a post being moved, so it is not counted twice.
  */
 export async function requirePosting(workspaceId: string, items: { accountId: string | null; at: Date }[], except?: string) {
@@ -67,14 +68,15 @@ export async function requirePosting(workspaceId: string, items: { accountId: st
     });
     if (used + g.n > limit) {
       const month = g.month.start.toLocaleDateString("en-IN", { month: "long", timeZone: "UTC" });
-      throw new HttpError(402, "POST_LIMIT", `You have scheduled ${used} of the ${limit} posts the ${ent.plan.name} plan includes for ${month}. Upgrade to Growth in Plans & billing for unlimited scheduling.`);
+      throw new HttpError(402, "POST_LIMIT", `You have scheduled ${used} of the ${limit} posts the ${ent.plan.name} plan includes for ${month}. Upgrade in Plans & billing for more.`);
     }
   }
 }
 
 /**
  * Before a channel is connected. Reconnecting a platform this workspace already has is always
- * allowed, so a channel that needs signing in again is never locked out.
+ * allowed, so a channel that needs signing in again is never locked out. What the sign-in may
+ * then add is checked again when it returns (hasChannelRoom).
  */
 export async function requireChannelSlot(workspaceId: string, platform: string) {
   if (!billingEnforced()) return;
@@ -83,10 +85,36 @@ export async function requireChannelSlot(workspaceId: string, platform: string) 
   if (ent.state === "expired") throw ended();
   const same = await prisma.socialAccount.count({ where: { workspaceId, platform: toPlatform(platform) } });
   if (same) return;
-  const used = await prisma.socialAccount.count({ where: { workspaceId: { in: await workspacesOf(billing) }, status: { not: "DISCONNECTED" } } });
-  if (used >= ent.plan.limits.channels) {
-    throw new HttpError(402, "CHANNEL_LIMIT", `The ${ent.plan.name} plan includes ${ent.plan.limits.channels} social profiles, and all are in use. Switch one off in Channels, or upgrade in Plans & billing.`);
-  }
+  if ((await channelsInUse(billing)) >= ent.plan.limits.channels) throw channelsFull(ent.plan);
+}
+
+const channelsInUse = async (billing: string) => prisma.socialAccount.count({ where: { workspaceId: { in: await workspacesOf(billing) }, status: { not: "DISCONNECTED" } } });
+const channelsFull = (plan: Plan) => new HttpError(402, "CHANNEL_LIMIT", `The ${plan.name} plan includes ${plan.limits.channels} social profiles. Switch one off in Channels, or upgrade in Plans & billing.`);
+
+/** Before switched-off channels are turned back on: each one takes a place again. */
+export async function requireChannelRoom(workspaceId: string, which: { id: string } | { platform: Platform }) {
+  if (!billingEnforced()) return;
+  const adding = await prisma.socialAccount.count({ where: { workspaceId, status: "DISCONNECTED", ...which } });
+  if (!adding) return;
+  const billing = await billingOfWorkspace(workspaceId);
+  const ent = await entitlementOf(billing);
+  if (ent.state === "expired") throw ended();
+  if ((await channelsInUse(billing)) + adding > ent.plan.limits.channels) throw channelsFull(ent.plan);
+}
+
+/** Whether a sign-in may save this account: one that is already on always may, a new one needs a free place. */
+export async function hasChannelRoom(workspaceId: string, same: Prisma.SocialAccountWhereInput) {
+  if (!billingEnforced()) return true;
+  if (await prisma.socialAccount.count({ where: { AND: [{ workspaceId, status: { not: "DISCONNECTED" } }, same] } })) return true;
+  const billing = await billingOfWorkspace(workspaceId);
+  const ent = await entitlementOf(billing);
+  return ent.state !== "expired" && (await channelsInUse(billing)) < ent.plan.limits.channels;
+}
+
+/** Whether the strongest (and dearest) Claude model may be used: Growth and Pro. */
+export async function premiumWriting(workspaceId: string) {
+  if (!billingEnforced()) return true;
+  return (await entitlementOf(await billingOfWorkspace(workspaceId))).plan.limits.premiumWriting;
 }
 
 const envMonthly = () => {
@@ -98,14 +126,37 @@ const sumAi = async (where: object) => Number((await prisma.aiUsage.aggregate({ 
 /**
  * AI credits this month. On a plan they are shared by all of the account's workspaces;
  * before billing is switched on each workspace has the server's own monthly budget.
+ *
+ * Customers see the allowance as AI tokens. The spend ceiling (aiUsd) is what is measured, so
+ * a token is the same share of both: using half the ceiling uses half the tokens.
  */
 export async function aiAllowance(workspaceId: string) {
   const { start } = monthOf(new Date());
-  if (!billingEnforced()) return { limit: envMonthly(), spent: await sumAi({ workspaceId, createdAt: { gte: start } }), shared: false };
+  if (!billingEnforced()) return { limit: envMonthly(), spent: await sumAi({ workspaceId, createdAt: { gte: start } }), shared: false as const };
   const billing = await billingOfWorkspace(workspaceId);
   const ent = await entitlementOf(billing);
   const spent = await sumAi({ workspaceId: { in: await workspacesOf(billing) }, createdAt: { gte: start } });
-  return { limit: ent.state === "expired" ? 0 : ent.plan.limits.aiUsd, spent, shared: true };
+  const { aiUsd, aiTokens } = ent.plan.limits;
+  const over = ent.state === "expired";
+  return { limit: over ? 0 : aiUsd, spent, shared: true as const, ended: over, tokenLimit: over ? 0 : aiTokens, tokensUsed: tokensOf(ent.plan, spent) };
+}
+
+/** Dollars of AI spend as the tokens customers see. */
+export const tokensOf = (plan: Plan, spentUsd: number) => Math.min(plan.limits.aiTokens, Math.round((spentUsd / plan.limits.aiUsd) * plan.limits.aiTokens));
+
+/** The plan behind a workspace and how much of it is used, for the dashboard. Any member may see it. */
+export async function workspacePlan(workspaceId: string, userId: string) {
+  const { billingAccountId, billingAccount } = await prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { billingAccountId: true, billingAccount: { select: { ownerUserId: true } } } });
+  const [ent, used] = await Promise.all([entitlementOf(billingAccountId), planUsage(billingAccountId)]);
+  const l = ent.plan.limits;
+  return {
+    enforced: billingEnforced(),
+    owner: billingAccount.ownerUserId === userId,
+    plan: { key: ent.plan.key, name: ent.plan.name, state: ent.state, endsAt: ent.endsAt.toISOString() },
+    posts: { used: used.posts, limit: l.ownPosts === null ? null : l.ownPosts + l.aiPosts },
+    channels: { used: used.channels, limit: l.channels },
+    tokens: { used: tokensOf(ent.plan, used.aiUsd), limit: l.aiTokens },
+  };
 }
 
 /** How much of the plan this billing account has used this month, for the billing page. */
@@ -117,5 +168,5 @@ export async function planUsage(billingAccountId: string) {
     prisma.postTarget.count({ where: { workspaceId: { in: ids }, status: { in: [...COUNTED] }, scheduledAt: { gte: start, lt: end } } }),
     sumAi({ workspaceId: { in: ids }, createdAt: { gte: start } }),
   ]);
-  return { channels, posts, aiUsd: Number(ai.toFixed(2)), workspaces: ids.length };
+  return { channels, posts, aiUsd: ai, workspaces: ids.length };
 }

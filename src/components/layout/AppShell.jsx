@@ -12,6 +12,7 @@ import WorkspaceSwitcher from "@/components/layout/WorkspaceSwitcher";
 import Logo, { Mark } from "@/components/site/Logo";
 import { cn } from "@/lib/utils";
 import AiUsageMeter from "@/components/layout/AiUsageMeter";
+import PlanNotice from "@/components/layout/PlanNotice";
 import NotificationBell from "@/components/layout/NotificationBell";
 import WelcomeModal from "@/components/layout/WelcomeModal";
 
@@ -232,6 +233,7 @@ export default function AppShell({ children }) {
   const collapsed = useSyncExternalStore(subscribe, readCollapsed, () => false);
   const [drawer, setDrawer] = useState(false);
   const [palette, setPalette] = useState(false);
+  const [now, setNow] = useState(null); // Set in the browser only, as the server's clock differs.
   const page = ALL.find((i) => isActive(pathname, i.path)) ?? ALL[0];
 
   useEffect(() => {
@@ -243,6 +245,15 @@ export default function AppShell({ children }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    const first = setTimeout(() => setNow(Date.now()), 0);
+    const timer = setInterval(() => setNow(Date.now()), 600_000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
   }, []);
 
   // Creating a post has its own page now, rather than a pop-up over the calendar.
@@ -281,6 +292,7 @@ export default function AppShell({ children }) {
             <ThemeToggle />
             <ProfileMenu user={session?.user} />
           </header>
+          <PlanNotice now={now} />
           <main id="workspace" tabIndex={-1} className="sg-app-main min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-20 outline-none lg:pb-0">{children}</main>
         </div>
 

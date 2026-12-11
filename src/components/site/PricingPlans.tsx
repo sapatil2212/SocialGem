@@ -32,9 +32,8 @@ export default function PricingPlans({ className = "" }: { className?: string })
               <p className="mt-1 text-sm text-muted-ink">
                 {period === "year" ? `${monthlyEquivalent} · save ${inr((plan.priceMinor ?? 0) * 12 - (plan.annualMinor ?? 0))}` : perPost} · + 18% GST
               </p>
-              <dl className="mt-6 grid grid-cols-3 gap-2 rounded-xl bg-tint/60 p-3 text-center">
+              <dl className="mt-6 grid grid-cols-2 gap-2 rounded-xl bg-tint/60 p-3 text-center">
                 <div><dd className="text-lg font-semibold">{l.aiPosts}</dd><dt className="text-xs text-muted-ink">AI posts</dt></div>
-                <div><dd className="text-lg font-semibold">{l.videoPosts || "—"}</dd><dt className="text-xs text-muted-ink">Videos</dt></div>
                 <div><dd className="text-lg font-semibold">{l.channels}</dd><dt className="text-xs text-muted-ink">Profiles</dt></div>
               </dl>
               <ul className="mt-6 mb-8 grid gap-2.5 text-left">

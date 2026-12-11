@@ -14,6 +14,8 @@ export async function aiUsageSummary(workspaceId: string) {
     spent: Number(allowance.spent.toFixed(4)),
     limit: allowance.limit,
     shared: allowance.shared,
+    // Only on a plan: the same allowance in the tokens customers are sold.
+    ...(allowance.shared ? { tokenLimit: allowance.tokenLimit, tokensUsed: allowance.tokensUsed } : {}),
     tokens: (sums._sum.inputTokens ?? 0) + (sums._sum.outputTokens ?? 0),
     images: sums._sum.images ?? 0,
     calls: sums._count,

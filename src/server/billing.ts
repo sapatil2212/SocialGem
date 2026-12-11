@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { PLANS, TRIAL, planNamed } from "@/lib/plans";
 import { HttpError } from "./errors";
 import { aiPostUsage } from "./credits";
-import { billingEnforced, entitlementOf, planUsage } from "./plan";
+import { billingEnforced, entitlementOf, planUsage, tokensOf } from "./plan";
 
 // The signed-in person's own billing: plan, what they use, payments and invoices.
 // Only the owner of a billing account sees it. Checkout is not switched on yet.
@@ -17,12 +17,13 @@ export async function billingOverview(userId: string) {
   if (!billing) return { owner: false as const, plans: PLANS, trial: TRIAL };
 
   const ent = await entitlementOf(billing.id);
-  const [usage, aiPosts, payments] = await Promise.all([
+  const [used, aiPosts, payments] = await Promise.all([
     planUsage(billing.id),
     aiPostUsage(billing.id, ent.plan),
     prisma.payment.findMany({ where: { billingAccountId: billing.id }, orderBy: { createdAt: "desc" }, take: 100, include: { invoice: { select: { id: true, number: true, issuedAt: true } } } }),
   ]);
 
+  const usage = { ...used, aiTokens: tokensOf(ent.plan, used.aiUsd) };
   return {
     owner: true as const,
     checkout: false,
@@ -37,7 +38,7 @@ export async function billingOverview(userId: string) {
       cancelAtPeriodEnd: ent.cancelAtPeriodEnd,
       limits: ent.plan.limits,
     },
-    usage: { ...usage, ...aiPosts },
+    usage: { channels: usage.channels, posts: usage.posts, workspaces: usage.workspaces, aiTokens: usage.aiTokens, ...aiPosts },
     business: { name: billing.businessName, gstin: billing.gstin },
     // Newest first by the date people see: when it was paid, or when it was tried.
     payments: [...payments].sort((x, y) => (y.paidAt ?? y.createdAt).getTime() - (x.paidAt ?? x.createdAt).getTime()).map((p) => ({

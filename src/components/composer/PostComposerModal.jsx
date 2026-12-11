@@ -485,7 +485,7 @@ export default function PostComposerModal({
       // A blocked window must not move this tab: the post being written would be lost.
       const result = await openConnect(connectingPlatform.key, controller.signal, (url) => setConnectLink(url));
       if (!result || controller.signal.aborted) return;
-      if (result === "connected" || result === "partial") {
+      if (["connected", "partial", "limited"].includes(result)) {
         setConnectingPlatform(null);
         fetchAccounts();
       }

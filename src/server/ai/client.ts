@@ -4,7 +4,7 @@ import type { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "../errors";
 import { claudeKey as key, claudeReady } from "./ready";
-import { aiAllowance } from "../plan";
+import { aiAllowance, ended, premiumWriting } from "../plan";
 
 // The only module that talks to Claude. Every call is budget-checked and recorded.
 export { claudeReady };
@@ -31,6 +31,8 @@ export const TASKS = {
   write: { model: "claude-haiku-5-5", effort: "medium", maxTokens: 16_000, reserve: 0.02 },
 } satisfies Record<string, Task>;
 export type TaskName = keyof typeof TASKS;
+// Plans without premium writing get their strategy from the standard model instead.
+const STANDARD_STRATEGY: Task = { ...TASKS.strategy, model: "claude-sonnet-5-5", reserve: 0.2 };
 
 const limit = (name: string, fallback: number) => {
   const value = Number(process.env[name]);
@@ -45,8 +47,9 @@ export const spentThisMonth = (workspaceId: string) => total({ workspaceId, crea
 
 export async function requireBudget(workspaceId: string, reserve: number) {
   const [month, day] = await Promise.all([aiAllowance(workspaceId), total({ createdAt: { gte: new Date(Date.now() - 86_400_000) } })]);
+  if (month.shared && month.ended) throw ended();
   if (month.spent + reserve > month.limit) {
-    throw new HttpError(402, "AI_BUDGET", month.shared ? "Your plan's AI use for this month is used up. Upgrade in Plans & billing for more." : "This workspace has used its AI budget for the month.");
+    throw new HttpError(402, "AI_BUDGET", month.shared ? "Your plan's AI tokens for this month are used up. Upgrade in Plans & billing for more." : "This workspace has used its AI budget for the month.");
   }
   if (day + reserve > dailyLimit()) throw new HttpError(503, "AI_BUSY", "AI is at its daily limit. Please try again tomorrow.");
 }
@@ -78,7 +81,7 @@ function shapeOf(schema: z.ZodType) {
 }
 
 async function send(actor: Actor, name: TaskName, ask: Ask): Promise<Anthropic.Beta.BetaMessage[]> {
-  const task: Task = TASKS[name];
+  const task: Task = name === "strategy" && !(await premiumWriting(actor.workspaceId)) ? STANDARD_STRATEGY : TASKS[name];
   const content: Anthropic.Beta.BetaMessageParam["content"] = ask.pictures?.length ? [...ask.pictures, { type: "text", text: ask.prompt }] : ask.prompt;
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content }];
   const replies: Anthropic.Beta.BetaMessage[] = [];

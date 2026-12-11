@@ -15,7 +15,7 @@ describe.skipIf(!local)("plans and limits (local MySQL)", async () => {
   const db = new PrismaClient({ datasourceUrl: url });
   const { PLANS, TRIAL, TRIAL_DAYS, planNamed, priceParts } = await import("../src/lib/plans");
   const { aiPostUsage, chargeAiPosts, grantAddOn, withAiPost } = await import("../src/server/credits");
-  const { aiAllowance, entitlementOf, requireChannelSlot, requirePosting } = await import("../src/server/plan");
+  const { aiAllowance, entitlementOf, hasChannelRoom, premiumWriting, requireChannelRoom, requireChannelSlot, requirePosting, workspacePlan } = await import("../src/server/plan");
   const { requireBudget } = await import("../src/server/ai/client");
   const postsRoute = await import("../src/app/api/w/[wid]/posts/route");
   const DAY = 864e5;
@@ -60,12 +60,12 @@ describe.skipIf(!local)("plans and limits (local MySQL)", async () => {
   });
 
   describe("the plans", () => {
-    it("are Starter ₹1,199, Growth ₹2,499 and Pro ₹3,499, before 18% GST", () => {
-      expect(PLANS.map((p) => [p.key, p.priceMinor, p.annualMinor])).toEqual([["starter", 119900, 1199000], ["growth", 249900, 2499000], ["pro", 349900, 3499000]]);
-      expect(PLANS[0].limits).toMatchObject({ channels: 3, aiPosts: 10, videoPosts: 0, imageRetries: 2, ownPosts: 30, premiumWriting: false });
-      expect(PLANS[1].limits).toMatchObject({ channels: 5, aiPosts: 30, videoPosts: 5, premiumVideos: 0, imageRetries: 3, videoRetries: 1, ownPosts: null });
-      expect(PLANS[2].limits).toMatchObject({ channels: 10, aiPosts: 60, videoPosts: 15, premiumVideos: 5 });
-      expect(priceParts(PLANS[0])).toMatchObject({ price: "₹1,199", perPost: "₹120 per AI post", gstMinor: 21582, totalMinor: 141482 });
+    it("are Starter ₹1,499, Growth ₹2,499 and Pro ₹3,499, before 18% GST", () => {
+      expect(PLANS.map((p) => [p.key, p.priceMinor, p.annualMinor])).toEqual([["starter", 149900, 1499000], ["growth", 249900, 2499000], ["pro", 349900, 3499000]]);
+      expect(PLANS[0].limits).toMatchObject({ channels: 3, aiPosts: 30, videoPosts: 0, aiTokens: 600000, premiumWriting: false });
+      expect(PLANS[1].limits).toMatchObject({ channels: 5, aiPosts: 60, videoPosts: 0, aiTokens: 1200000 });
+      expect(PLANS[2].limits).toMatchObject({ channels: 10, aiPosts: 90, videoPosts: 0, aiTokens: 2000000 });
+      expect(priceParts(PLANS[0])).toMatchObject({ price: "₹1,499", perPost: "₹50 per AI post", gstMinor: 26982, totalMinor: 176882 });
       expect(priceParts(PLANS[2], "year")).toMatchObject({ price: "₹34,990", monthlyEquivalent: "₹2,916/month" });
       expect(TRIAL_DAYS).toBe(7);
       expect(TRIAL.limits).toMatchObject({ aiPosts: 3, videoPosts: 0, channels: 3 });
@@ -101,12 +101,12 @@ describe.skipIf(!local)("plans and limits (local MySQL)", async () => {
   });
 
   describe("scheduled posts", () => {
-    it("allows 40 a month on Starter (30 own + 10 AI), across channels, then refuses the next", async () => {
+    it("allows Starter's 30 a month, across channels, then refuses the next", async () => {
       await subscribe(a, "starter");
       const ig = await db.socialAccount.create({ data: { workspaceId: a.ws, platform: "INSTAGRAM", name: "ig", claimKey: "ig:a" } });
       const at = nextWeek();
-      await fill(a, a.fb, 20, at);
-      await fill(a, ig.id, 19, at);
+      await fill(a, a.fb, 15, at);
+      await fill(a, ig.id, 14, at);
       await fill(a, a.fb, 3, at, "FAILED");
       await fill(a, a.fb, 3, at, "DRAFT");
       expect(await code(requirePosting(a.ws, [{ accountId: a.fb, at }]))).toBe("ok");
@@ -118,16 +118,20 @@ describe.skipIf(!local)("plans and limits (local MySQL)", async () => {
     it("does not count a post twice when it is moved", async () => {
       await subscribe(a, "starter");
       const at = nextWeek();
-      await fill(a, a.fb, 40, at);
+      await fill(a, a.fb, 30, at);
       const moving = await db.postTarget.findFirstOrThrow({ where: { socialAccountId: a.fb } });
       expect(await code(requirePosting(a.ws, [{ accountId: a.fb, at }], moving.id))).toBe("ok");
     });
-    it("is unlimited on Growth", async () => {
-      await subscribe(a, "growth");
+    it("allows 60 on Growth and 90 on Pro", async () => {
       const at = nextWeek();
-      await fill(a, a.fb, 60, at);
-      expect(await code(requirePosting(a.ws, [{ accountId: a.fb, at }, { accountId: a.fb, at }]))).toBe("ok");
-    });
+      for (const [key, n] of [["growth", 60], ["pro", 90]] as const) {
+        const w = await make(`posts-${key}`);
+        await subscribe(w, key);
+        await fill(w, w.fb, n - 1, at);
+        expect(await code(requirePosting(w.ws, [{ accountId: w.fb, at }]))).toBe("ok");
+        expect(await code(requirePosting(w.ws, [{ accountId: w.fb, at }, { accountId: w.fb, at }]))).toBe("POST_LIMIT");
+      }
+    }, 20_000);
     it("applies nothing while billing is not switched on", async () => {
       delete process.env.BILLING_ENFORCED;
       const old = await make("olga", 30);
@@ -147,9 +151,12 @@ describe.skipIf(!local)("plans and limits (local MySQL)", async () => {
     };
     const usage = async (w: Who) => aiPostUsage(w.billing, (await entitlementOf(w.billing)).plan);
 
-    it("gives the trial 3 posts, each with 2 free retries, and refuses the next picture", async () => {
+    it("counts a post when it is scheduled, not when a picture is made or retried", async () => {
       for (let i = 0; i < 9; i++) expect(await made(a)).toBe("ok");
-      expect(await usage(a)).toMatchObject({ aiPosts: 3, aiPostsAllowed: 3, imagesMade: 9 });
+      expect(await usage(a)).toMatchObject({ aiPosts: 0, aiPostsAllowed: 3, imagesMade: 9 });
+      for (let i = 0; i < 3; i++) await chargeAiPosts(a.ws, a.user.id, [await aiFile(a, i)]);
+      expect(await usage(a)).toMatchObject({ aiPosts: 3 });
+      // With none left to use it in, another picture is refused.
       expect(await made(a)).toBe("AI_POSTS");
     });
     it("gives a failed picture back, so it uses nothing", async () => {
@@ -160,14 +167,14 @@ describe.skipIf(!local)("plans and limits (local MySQL)", async () => {
     it("counts a scheduled AI picture once, however often it is scheduled", async () => {
       await subscribe(a, "starter");
       const urls = [];
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 30; i++) {
         expect(await made(a)).toBe("ok");
         urls.push(await aiFile(a, i));
       }
       await chargeAiPosts(a.ws, a.user.id, urls);
       await chargeAiPosts(a.ws, a.user.id, urls.slice(0, 3));
-      expect(await usage(a)).toMatchObject({ aiPosts: 10, aiPostsAllowed: 10 });
-      // An eleventh picture made elsewhere, then scheduled, goes over.
+      expect(await usage(a)).toMatchObject({ aiPosts: 30, aiPostsAllowed: 30 });
+      // One more picture made elsewhere, then scheduled, goes over.
       const extra = await aiFile(a, 99);
       expect(await code(chargeAiPosts(a.ws, a.user.id, [extra]))).toBe("AI_POSTS");
       // Own uploads never use AI posts.
@@ -183,25 +190,19 @@ describe.skipIf(!local)("plans and limits (local MySQL)", async () => {
       expect([200, 400]).toContain(response.status);
       if (response.status === 200) expect(await usage(a)).toMatchObject({ aiPosts: 1 });
     });
-    it("makes images only on Starter, and caps videos and premium on Growth and Pro", async () => {
-      await subscribe(a, "starter");
-      expect(await made(a, "video")).toBe("AI_POSTS");
-      const g = await make("gina");
-      await subscribe(g, "growth");
-      for (let i = 0; i < 10; i++) expect(await made(g, "video")).toBe("ok");
-      expect(await usage(g)).toMatchObject({ videos: 5, videosAllowed: 5 });
-      expect(await made(g, "video")).toBe("AI_POSTS");
-      expect(await made(g, "premium_video")).toBe("AI_POSTS");
-      const p = await make("pat");
-      await subscribe(p, "pro");
-      for (let i = 0; i < 5; i++) expect(await made(p, "premium_video")).toBe("ok");
-      expect(await made(p, "premium_video")).toBe("AI_POSTS");
+    it("never makes AI videos, on any plan", async () => {
+      for (const { key } of PLANS) {
+        const w = await make(`video-${key}`);
+        await subscribe(w, key);
+        expect(await made(w, "video")).toBe("AI_POSTS");
+        expect(await made(w, "premium_video")).toBe("AI_POSTS");
+      }
     });
     it("adds an add-on's posts for the month, once per payment", async () => {
       await subscribe(a, "starter");
       await grantAddOn(a.billing, "images10", "pay_1");
       await grantAddOn(a.billing, "images10", "pay_1");
-      expect(await usage(a)).toMatchObject({ aiPostsAllowed: 20 });
+      expect(await usage(a)).toMatchObject({ aiPostsAllowed: 40 });
     });
     it("records but never refuses while billing is off", async () => {
       delete process.env.BILLING_ENFORCED;
@@ -224,6 +225,59 @@ describe.skipIf(!local)("plans and limits (local MySQL)", async () => {
     });
   });
 
+  describe("what the dashboard restricts", () => {
+    const add = (w: Who, n: number, status: "ACTIVE" | "DISCONNECTED" = "ACTIVE") =>
+      db.socialAccount.create({ data: { workspaceId: w.ws, platform: "FACEBOOK", name: `page ${n}`, claimKey: `fb:${w.ws}:${n}`, status } });
+
+    it("lets each plan have 3, 5 and 10 profiles, however they are added", async () => {
+      for (const [key, limit] of [["starter", 3], ["growth", 5], ["pro", 10]] as const) {
+        const w = await make(`room-${key}`);
+        await subscribe(w, key);
+        for (let n = 1; n < limit; n++) {
+          expect(await hasChannelRoom(w.ws, { claimKey: "fb:new" })).toBe(true);
+          await add(w, n);
+        }
+        // One Facebook sign-in can bring many Pages: the next one has no place.
+        expect(await hasChannelRoom(w.ws, { claimKey: "fb:new" })).toBe(false);
+        // One that is already on can always sign in again.
+        expect(await hasChannelRoom(w.ws, { claimKey: `fb:${w.ws}:1` })).toBe(true);
+        // Turning a switched-off one back on takes a place too, alone or all together.
+        const off = await add(w, 99, "DISCONNECTED");
+        expect(await code(requireChannelRoom(w.ws, { id: off.id }))).toBe("CHANNEL_LIMIT");
+        expect(await code(requireChannelRoom(w.ws, { platform: "FACEBOOK" }))).toBe("CHANNEL_LIMIT");
+        await db.socialAccount.updateMany({ where: { claimKey: `fb:${w.ws}:1` }, data: { status: "DISCONNECTED" } });
+        expect(await code(requireChannelRoom(w.ws, { id: off.id }))).toBe("ok");
+      }
+    }, 20_000);
+    it("adds nothing after the trial has ended", async () => {
+      const old = await make("olga", 9);
+      expect(await hasChannelRoom(old.ws, { claimKey: "fb:new" })).toBe(false);
+      const off = await add(old, 1, "DISCONNECTED");
+      expect(await code(requireChannelRoom(old.ws, { id: off.id }))).toBe("TRIAL_ENDED");
+    });
+    it("keeps premium writing for Growth and Pro", async () => {
+      expect(await premiumWriting(a.ws)).toBe(false);
+      for (const [key, allowed] of [["starter", false], ["growth", true], ["pro", true]] as const) {
+        const w = await make(`write-${key}`);
+        await subscribe(w, key);
+        expect(await premiumWriting(w.ws)).toBe(allowed);
+      }
+    });
+    it("tells the dashboard the plan's limits, and who may upgrade", async () => {
+      await subscribe(a, "growth");
+      await fill(a, a.fb, 2, new Date());
+      expect(await workspacePlan(a.ws, a.user.id)).toMatchObject({ enforced: true, owner: true, plan: { key: "growth", state: "active" }, posts: { used: 2, limit: 60 }, channels: { used: 1, limit: 5 }, tokens: { used: 0, limit: 1_200_000 } });
+      expect((await workspacePlan(a.ws, "someone-else")).owner).toBe(false);
+    });
+    it("restricts nothing while billing is off", async () => {
+      delete process.env.BILLING_ENFORCED;
+      for (let n = 1; n < 6; n++) await add(a, n);
+      expect(await hasChannelRoom(a.ws, { claimKey: "fb:new" })).toBe(true);
+      expect(await premiumWriting(a.ws)).toBe(true);
+      expect((await workspacePlan(a.ws, a.user.id)).enforced).toBe(false);
+    });
+  });
+
   describe("AI spend ceiling", () => {
     it("gives the trial $0.50 a month, shared by the account's workspaces", async () => {
       const second = await db.workspace.create({ data: { name: "two", billingAccountId: a.billing, members: { create: { userId: a.user.id, role: "OWNER" } } } });
@@ -233,11 +287,13 @@ describe.skipIf(!local)("plans and limits (local MySQL)", async () => {
       expect(await code(requireBudget(a.ws, 0.05))).toBe("ok");
       expect(await code(requireBudget(a.ws, 0.2))).toBe("AI_BUDGET");
     });
-    it("gives Pro $15, and none once a trial has ended", async () => {
+    it("gives Pro $5, shown as 2,000,000 tokens, and none once a trial has ended", async () => {
       await subscribe(a, "pro");
-      expect((await aiAllowance(a.ws)).limit).toBe(15);
+      await db.aiUsage.create({ data: { workspaceId: a.ws, userId: a.user.id, provider: "anthropic", model: "m", task: "write", costUsd: "2.50" } });
+      expect(await aiAllowance(a.ws)).toMatchObject({ limit: 5, tokenLimit: 2_000_000, tokensUsed: 1_000_000 });
       const old = await make("olga", 9);
       expect((await aiAllowance(old.ws)).limit).toBe(0);
+      expect(await code(requireBudget(old.ws, 0.01))).toBe("TRIAL_ENDED");
     });
     it("keeps the server's own budget while billing is off", async () => {
       delete process.env.BILLING_ENFORCED;

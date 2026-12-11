@@ -4,9 +4,8 @@ import Link from "next/link";
 import { MotionConfig, motion, useMotionValue, useSpring, useTransform } from "motion/react";
 import { ArrowRight, Check } from "lucide-react";
 import { FaFacebook, FaInstagram, FaLinkedin, FaPinterest, FaYoutube } from "react-icons/fa";
-import { FaThreads, FaXTwitter } from "react-icons/fa6";
-import { SiBluesky, SiMastodon, SiSubstack, SiTiktok } from "react-icons/si";
-import { MdStorefront } from "react-icons/md";
+import { FaXTwitter } from "react-icons/fa6";
+import { SiTiktok } from "react-icons/si";
 import { Button } from "@/components/ui/button";
 
 const ORBIT = [
@@ -67,30 +66,25 @@ function Float({ Icon, color, left, top, depth, mx, my, index }: (typeof ORBIT)[
   );
 }
 
-// [icon, name, tile colour, connectable today]
+// Only the 7 platforms that are actually connectable today.
 const NETWORKS = [
-  [FaLinkedin, "LinkedIn", "#2867b2", false],
-  [FaThreads, "Threads", "#000000", false],
-  [FaPinterest, "Pinterest", "#e60023", false],
-  [SiBluesky, "Bluesky", "#1185fe", false],
-  [FaYoutube, "YouTube", "#ff0000", true],
-  [FaXTwitter, "X", "#000000", false],
-  [MdStorefront, "Google Business Profile", "#4c8bf5", false],
-  [FaInstagram, "Instagram", "#e4127b", true],
-  [SiSubstack, "Substack", "#ff6719", false],
-  [SiMastodon, "Mastodon", "#6364ff", false],
-  [SiTiktok, "TikTok", "#000000", true],
-  [FaFacebook, "Facebook", "#1877f2", true],
+  [FaFacebook,  "Facebook",  "#1877f2"],
+  [FaInstagram, "Instagram", "#e4127b"],
+  [FaYoutube,   "YouTube",   "#ff0000"],
+  [SiTiktok,    "TikTok",    "#000000"],
+  [FaXTwitter,  "X",         "#000000"],
+  [FaLinkedin,  "LinkedIn",  "#2867b2"],
+  [FaPinterest, "Pinterest", "#e60023"],
 ] as const;
 
 export function NetworkStrip() {
   return (
     <div className="sg-wrap py-5">
       <div className="reveal flex flex-col gap-6 rounded-[1.75rem] bg-[#f0eee8] px-6 py-5 sm:px-8 xl:flex-row xl:items-center xl:justify-between">
-        <div className="shrink-0 xl:max-w-[16rem]">
-          <h2 className="!text-[1.6rem] !leading-[1.2] font-medium text-[#1d2433] sm:!text-[1.75rem]">Connect your<br className="max-xl:hidden" /> favorite accounts</h2>
+        <div className="shrink-0">
+          <h2 className="!text-[clamp(1rem,5.2vw,1.75rem)] !leading-[1.2] whitespace-nowrap font-medium text-[#1d2433]">Connect your favorite accounts</h2>
         </div>
-        <ul className="grid max-w-lg grid-cols-6 gap-3 sm:gap-4 xl:flex xl:max-w-none xl:flex-nowrap xl:gap-2.5">
+        <ul className="grid max-w-sm grid-cols-7 gap-3 sm:gap-4 xl:flex xl:max-w-none xl:flex-nowrap xl:gap-2.5">
           {NETWORKS.map(([Icon, name, colour]) => (
             <li key={name} title={name} className="group relative">
               <span

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Popover } from "radix-ui";
 import { ArrowRight, Sparkles } from "lucide-react";
+import { aiMeter } from "@/lib/ai-usage";
 import { inWorkspace } from "@/lib/workspace-client";
 import { cn } from "@/lib/utils";
 
@@ -31,8 +32,8 @@ export default function AiUsageMeter({ compact = false }) {
     };
   }, [load]);
 
-  const pct = usage ? Math.min(100, (usage.spent / Math.max(0.01, usage.limit)) * 100) : 0;
-  const left = usage ? Math.max(0, usage.limit - usage.spent) : 0;
+  const meter = aiMeter(usage);
+  const pct = meter.pct;
   const resets = usage ? new Date(usage.resetsAt).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
 
   const trigger = compact ? (
@@ -54,7 +55,7 @@ export default function AiUsageMeter({ compact = false }) {
         <span className={cn("block h-full rounded-full transition-[width] duration-700 motion-reduce:transition-none", tone(pct))} style={{ width: `${usage ? Math.max(pct, 2) : 0}%` }} />
       </span>
       <span className="flex justify-between text-[11px] text-muted-ink tabular-nums">
-        <span>{usage ? `${usd(usage.spent)} of ${usd(usage.limit)}` : "Loading"}</span>
+        <span>{usage ? `${meter.used} of ${meter.limit}${meter.unit && ` ${meter.unit}`}` : "Loading"}</span>
         <span className="group-hover:text-brand-ink">Details</span>
       </span>
     </Popover.Trigger>
@@ -66,16 +67,16 @@ export default function AiUsageMeter({ compact = false }) {
       <Popover.Portal>
         <Popover.Content side={compact ? "right" : "top"} align={compact ? "end" : "start"} sideOffset={10} className="brand brand-themed z-[60] w-72 rounded-2xl border border-hairline !bg-card p-4 shadow-2xl data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95 motion-reduce:animate-none">
           <p className="text-sm font-semibold">AI usage this month</p>
-          <p className="mt-0.5 text-xs text-muted-ink">For this workspace. Resets on {resets}.</p>
+          <p className="mt-0.5 text-xs text-muted-ink">{usage?.shared ? "Shared by all your workspaces." : "For this workspace."} Resets on {resets}.</p>
           <div className="mt-3 flex items-end justify-between">
-            <span className="text-2xl font-semibold tabular-nums">{usage ? usd(usage.spent) : "—"}</span>
-            <span className="text-xs text-muted-ink tabular-nums">of {usage ? usd(usage.limit) : "—"} · {usd(left)} left</span>
+            <span className="text-2xl font-semibold tabular-nums">{meter.used}</span>
+            <span className="text-xs text-muted-ink tabular-nums">of {meter.limit} {meter.unit} · {meter.left} left</span>
           </div>
           <div aria-hidden className="mt-2 h-2.5 overflow-hidden rounded-full bg-tint-strong">
             <div className={cn("h-full rounded-full transition-[width] duration-700", tone(pct))} style={{ width: `${Math.max(pct, 2)}%` }} />
           </div>
-          <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
-            {[["Tokens", usage ? Intl.NumberFormat(undefined, { notation: "compact" }).format(usage.tokens) : "—"], ["Images", usage?.images ?? "—"], ["AI calls", usage?.calls ?? "—"]].map(([k, v]) => (
+          <dl className={cn("mt-4 grid gap-2 text-center", usage?.shared ? "grid-cols-2" : "grid-cols-3")}>
+            {[!usage?.shared && ["Tokens", usage ? Intl.NumberFormat(undefined, { notation: "compact" }).format(usage.tokens) : "—"], ["Images", usage?.images ?? "—"], ["AI calls", usage?.calls ?? "—"]].filter(Boolean).map(([k, v]) => (
               <div key={k} className="rounded-xl bg-tint/60 px-2 py-2">
                 <dd className="text-sm font-semibold tabular-nums">{v}</dd>
                 <dt className="text-[11px] text-muted-ink">{k}</dt>
@@ -86,7 +87,7 @@ export default function AiUsageMeter({ compact = false }) {
             <ul className="mt-4 grid gap-2">
               {usage.tasks.slice(0, 4).map((t) => (
                 <li key={t.task} className="grid gap-1 text-xs">
-                  <span className="flex justify-between"><span>{TASKS[t.task] ?? t.task}</span><span className="text-muted-ink tabular-nums">{usd(t.spent)}</span></span>
+                  <span className="flex justify-between"><span>{TASKS[t.task] ?? t.task}</span><span className="text-muted-ink tabular-nums">{usage.shared ? `${t.calls} ${t.calls === 1 ? "use" : "uses"}` : usd(t.spent)}</span></span>
                   <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-tint"><span className="block h-full rounded-full bg-brand/70" style={{ width: `${usage.spent ? (t.spent / usage.spent) * 100 : 0}%` }} /></span>
                 </li>
               ))}

@@ -9,6 +9,7 @@ import { linkedinCreatePost, linkedinProvider } from "./linkedin";
 import { connectUrl, enabledPlatforms, muapiReady, platformKey, remoteAccounts, type RemoteAccount } from "./muapi";
 import { readPostMedia } from "./storage";
 import { pinterestBoards, pinterestCreatePin, pinterestProvider, type PinInput } from "./pinterest";
+import { hasChannelRoom } from "./plan";
 import { openTokens, sealTokens, tokenKeyReady } from "./tokens";
 import type { CurrentWorkspace } from "./workspaces";
 import { pkceVerifier, xCreatePost, xProvider } from "./x";
@@ -113,6 +114,8 @@ export async function startConnect(workspace: CurrentWorkspace, userId: string, 
 
 // Why a return can end without the account being saved, although the sign-in itself worked.
 const UNFINISHED = ["provider", "working", "late"];
+// Accounts skipped for lack of room on the plan, which an upgrade or a freed place can let in later.
+const NO_ROOM = "limit" as const;
 
 /**
  * What counts as "already there" for a new attempt. If this person's last return failed on our
@@ -122,7 +125,7 @@ const UNFINISHED = ["provider", "working", "late"];
  */
 async function baseline(workspaceId: string, userId: string, platform: Platform, connected: number[]) {
   const last = await prisma.connectAttempt.findFirst({
-    where: { workspaceId, userId, platform, status: "FAILED", error: { in: UNFINISHED }, createdAt: { gt: new Date(Date.now() - 86_400_000) } },
+    where: { workspaceId, userId, platform, OR: [{ status: "FAILED", error: { in: UNFINISHED }, createdAt: { gt: new Date(Date.now() - 86_400_000) } }, { error: NO_ROOM }] },
     orderBy: { createdAt: "desc" },
     select: { knownAccounts: true },
   });
@@ -137,10 +140,10 @@ async function baseline(workspaceId: string, userId: string, platform: Platform,
 export async function attemptResult(workspaceId: string, userId: string, id: string): Promise<ConnectResult | "waiting" | null> {
   const attempt = await prisma.connectAttempt.findFirst({ where: { id, workspaceId, userId }, select: { status: true, error: true, expiresAt: true } });
   if (!attempt) return null;
-  if (attempt.status === "COMPLETED") return attempt.error === "taken" ? "partial" : "connected";
+  if (attempt.status === "COMPLETED") return attempt.error === "taken" ? "partial" : attempt.error === NO_ROOM ? "limited" : "connected";
   if (attempt.status === "FAILED" && attempt.error === "working") return attempt.expiresAt < new Date() ? "failed" : "waiting";
   if (attempt.status === "FAILED" && attempt.error === "late") return "expired";
-  if (attempt.status === "FAILED") return attempt.error === "none" || attempt.error === "taken" ? attempt.error : "failed";
+  if (attempt.status === "FAILED") return attempt.error === "none" || attempt.error === "taken" || attempt.error === NO_ROOM ? attempt.error : "failed";
   return attempt.expiresAt < new Date() ? "expired" : "waiting";
 }
 
@@ -166,19 +169,25 @@ async function claim(workspaceId: string, claimKey: string, save: () => Promise<
   return released.count ? attempt() : "taken";
 }
 
-function adopt(workspaceId: string, a: RemoteAccount) {
+async function adopt(workspaceId: string, a: RemoteAccount) {
   const data = {
     name: a.name, platformUserId: a.platformUserId, muapiAccountId: a.id, claimKey: claimKey(a), status: "ACTIVE" as const,
     connectedAt: new Date(), disconnectedAt: null, lastCheckedAt: new Date(),
   };
+  const same = { OR: [{ muapiAccountId: a.id }, { claimKey: data.claimKey }] };
+  // One sign-in can bring many Pages, so each is checked against the plan.
+  if (!(await hasChannelRoom(workspaceId, same))) return NO_ROOM;
   return claim(workspaceId, data.claimKey, async () => {
-    const own = await prisma.socialAccount.updateMany({ where: { workspaceId, OR: [{ muapiAccountId: a.id }, { claimKey: data.claimKey }] }, data });
+    const own = await prisma.socialAccount.updateMany({ where: { workspaceId, ...same }, data });
     if (!own.count) await prisma.socialAccount.create({ data: { ...data, workspaceId, platform: toPlatform(a.platform) } });
   });
 }
 
-/** "partial": some were saved and some belong to another workspace. */
-export type ConnectResult = "connected" | "partial" | "taken" | "none" | "expired" | "failed";
+/**
+ * "partial": some were saved and some belong to another workspace. "limited": some were saved and
+ * the plan has no room for the rest. "limit": the plan had no room for any.
+ */
+export type ConnectResult = "connected" | "partial" | "limited" | "limit" | "taken" | "none" | "expired" | "failed";
 
 /** Only the person who started, only once, and only accounts that appeared during this attempt. */
 export async function finishConnect(userId: string, nonce: string): Promise<{ result: ConnectResult; workspaceId?: string }> {
@@ -203,10 +212,11 @@ export async function finishConnect(userId: string, nonce: string): Promise<{ re
     for (const account of fresh) results.push(await adopt(attempt.workspaceId, account));
     const added = results.includes("added");
     const taken = results.includes("taken");
-    const result: ConnectResult = added ? (taken ? "partial" : "connected") : taken ? "taken" : "none";
+    const full = results.includes(NO_ROOM);
+    const result: ConnectResult = added ? (full ? "limited" : taken ? "partial" : "connected") : full ? NO_ROOM : taken ? "taken" : "none";
     await prisma.connectAttempt.update({
       where: { id: attempt.id },
-      data: added ? { status: "COMPLETED", error: taken ? "taken" : null } : { status: "FAILED", error: result },
+      data: added ? { status: "COMPLETED", error: full ? NO_ROOM : taken ? "taken" : null } : { status: "FAILED", error: result },
     });
     return { result, workspaceId: attempt.workspaceId };
   } catch (error) {
@@ -254,20 +264,21 @@ export async function finishDirectConnect(providerKey: string, userId: string, s
     const tokens = await provider.exchange(code, attempt.codeVerifier);
     const user = await provider.me(tokens.access);
     const result = await adoptDirect(provider, attempt.workspaceId, user, tokens);
-    await prisma.connectAttempt.update({ where: { id: attempt.id }, data: result === "added" ? { status: "COMPLETED", error: null } : { error: "taken" } });
-    return { result: result === "added" ? "connected" : "taken", workspaceId: attempt.workspaceId };
+    await prisma.connectAttempt.update({ where: { id: attempt.id }, data: result === "added" ? { status: "COMPLETED", error: null } : { error: result } });
+    return { result: result === "added" ? "connected" : result, workspaceId: attempt.workspaceId };
   } catch (error) {
     await prisma.connectAttempt.update({ where: { id: attempt.id }, data: { error: "provider" } });
     throw error;
   }
 }
 
-function adoptDirect(provider: DirectProvider, workspaceId: string, user: DirectUser, tokens: DirectTokens) {
+async function adoptDirect(provider: DirectProvider, workspaceId: string, user: DirectUser, tokens: DirectTokens) {
   const data = {
     name: user.name, platformUserId: user.id, claimKey: `${provider.key}:${user.id}`, avatarUrl: user.avatarUrl,
     tokenCipher: sealTokens(tokens), tokenExpiresAt: new Date(tokens.expiresAt),
     status: "ACTIVE" as const, connectedAt: new Date(), disconnectedAt: null, lastCheckedAt: new Date(),
   };
+  if (!(await hasChannelRoom(workspaceId, { claimKey: data.claimKey }))) return NO_ROOM;
   return claim(workspaceId, data.claimKey, async () => {
     const own = await prisma.socialAccount.updateMany({ where: { workspaceId, claimKey: data.claimKey }, data });
     if (!own.count) await prisma.socialAccount.create({ data: { ...data, workspaceId, platform: provider.platform } });

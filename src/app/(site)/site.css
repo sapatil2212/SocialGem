@@ -203,25 +203,50 @@
 .sg-verdict { min-height: 3.2em; margin-top: 22px; font-size: 1rem; max-width: 44em; }
 
 /* Roles */
-.sg-role-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 28px; }
-.sg-role-tabs button { position: relative; min-height: 38px; padding: 0 15px; border-radius: 9px; cursor: pointer; }
-.sg-role-tabs button:hover { background: #e7dcff; }
-.sg-role-tabs i { position: absolute; inset: 0; border-radius: inherit; background: var(--ink); }
-.sg-role-tabs span { position: relative; }
-.sg-role-tabs [aria-pressed="true"] span { color: #fff; font-weight: 600; }
-.sg-role { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px; background: #fff; border: 1px solid var(--line); border-radius: 26px; }
-.sg-role > div:first-child { display: grid; align-content: center; gap: 16px; padding: 28px; }
-.sg .sg-role h3 { font-size: clamp(1.3rem, 2vw, 1.6rem); }
-.sg-role ul { display: grid; gap: 12px; }
-.sg-role li { display: flex; align-items: center; gap: 12px; }
-.sg-role li svg { color: var(--r, var(--brand)); flex: none; }
-.sg-role-art { display: grid; place-items: center; min-height: 270px; padding: 20px; border-radius: 18px; background: color-mix(in srgb, var(--r) 18%, #fff); }
-.sg-role-card { width: min(320px, 100%); padding: 22px; border-radius: 18px; background: #fff; border: 1px solid var(--line); border-left: 6px solid var(--r); }
-.sg-role-card p { margin: 6px 0 16px; font-size: 1.05rem; line-height: 1.4; }
-.sg-role-card span { display: flex; align-items: center; gap: 9px; color: var(--soft); font-size: 0.95rem; }
+.sg-role-tabs { display: flex; justify-content: center; gap: 4px; width: fit-content; margin: 0 auto 24px; padding: 5px; background: var(--tint); border: 1px solid var(--line); border-radius: 14px; }
+.sg-role-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: 10px; color: var(--soft); font-weight: 500; cursor: pointer; transition: color 0.15s, background-color 0.15s, box-shadow 0.15s; }
+.sg-role-tabs svg { width: 17px; height: 17px; flex: none; }
+.sg-role-tabs button:hover { color: var(--ink); }
+.sg-role-tabs [data-state="active"] { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgb(20 16 60 / 0.14); }
+.sg-role-tabs [data-state="active"] svg { color: var(--brand); }
+.sg-role-panels { display: grid; }
+.sg-role { grid-area: 1 / 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); background: var(--card); border: 1px solid var(--line); border-radius: 24px; overflow: hidden; box-shadow: 0 24px 48px -36px rgb(40 20 110 / 0.35); transition: opacity 0.22s; }
+.sg-role[data-state="inactive"] { visibility: hidden; opacity: 0; transition: none; }
+.sg-role-copy { display: grid; align-content: center; gap: 20px; padding: clamp(28px, 3.6vw, 52px); }
+.sg .sg-role h3 { font-size: clamp(1.45rem, 2.2vw, 1.9rem); letter-spacing: -0.03em; line-height: 1.15; text-wrap: balance; }
+.sg-role-lead { margin-top: -10px; max-width: 34em; color: var(--soft); }
+.sg-role-copy ul { display: grid; gap: 16px; margin-bottom: 6px; }
+.sg-role-copy li { display: flex; gap: 13px; }
+.sg-role-copy li strong { font-weight: 600; line-height: 1.4; }
+.sg-role-copy li p { color: var(--soft); font-size: 0.95rem; line-height: 1.5; }
+.sg-role-tick { display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; flex: none; border-radius: 50%; background: var(--tint-strong); color: var(--brand); font-size: 0.8rem; }
+.sg-role-tick svg { stroke-width: 3; }
+.sg-role-art { display: grid; place-items: center; padding: clamp(18px, 3vw, 44px); background: radial-gradient(34rem 20rem at 100% 0, var(--tint-strong), transparent 72%), var(--tint); border-left: 1px solid var(--line); }
+.sg-week-card { width: min(520px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: 0 20px 40px -28px rgb(40 20 110 / 0.45); }
+.sg-week-card figcaption { display: flex; align-items: center; gap: 12px; padding: 16px 18px; }
+.sg-week-avatar { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 11px; background: var(--brand); color: var(--brand-foreground); font-weight: 600; }
+.sg-week-name { display: grid; min-width: 0; line-height: 1.3; }
+.sg-week-name strong { font-weight: 600; }
+.sg-week-name small { color: var(--soft); font-size: 0.86rem; }
+.sg-week-card figcaption em { margin-left: auto; flex: none; padding: 3px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--soft); font-size: 0.84rem; font-style: normal; }
+.sg-week-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 0 14px 14px; }
+.sg-week-days li { padding: 6px 0; border-radius: 8px; color: var(--soft); font-size: 0.84rem; text-align: center; }
+.sg-week-days .is-on { background: var(--tint-strong); color: var(--brand-ink); font-weight: 600; }
+.sg-week-posts li { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 14px; padding: 14px 18px; border-top: 1px solid var(--line); }
+.sg-week-when { display: grid; align-content: start; line-height: 1.4; }
+.sg-week-when strong { font-weight: 600; }
+.sg-week-when span { color: var(--soft); font-size: 0.86rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sg-week-client { color: var(--soft); font-size: 0.86rem; line-height: 1.4; }
+.sg-week-text { font-weight: 500; line-height: 1.4; }
+.sg-week-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.sg-week-on { display: flex; gap: 8px; font-size: 1.05rem; }
+.sg-week-status { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 7px; font-size: 0.84rem; font-weight: 600; }
+.sg-week-status svg { width: 13px; height: 13px; }
+.sg-week-status.is-ok { background: #e3f3ea; color: var(--good); }
+.sg-week-status.is-draft { background: var(--tint); color: var(--soft); }
+.sg-week-status.is-warn { background: #fdf1da; color: #8a4b08; }
 
 /* Table */
-.sg-filters { margin-bottom: 18px; justify-content: center; }
 .sg-table { overflow-x: auto; border: 1px solid var(--line); border-radius: 18px;  background: var(--card); }
 .sg table { width: 100%; min-width: 680px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .sg th { text-align: left; font-weight: 600; padding: 11px 16px; background: var(--tint); }
@@ -258,13 +283,21 @@
   .sg-flow-bar strong { display: none; }
   .sg-flow-map { grid-template-columns: minmax(0, 1fr); padding: 18px; gap: 16px; }
   .sg-wires { display: none; }
-  .sg-role > div:first-child { padding: 22px; }
-  .sg-role-art { min-height: 220px; }
+  .sg-role-tabs { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .sg-role-tabs button { padding: 0 8px; font-size: 0.95rem; }
+  .sg-role { grid-template-rows: auto 1fr; }
+  .sg-role-copy { padding: 26px 22px; }
+  .sg-role-art { align-items: start; padding: 18px; border-left: 0; border-top: 1px solid var(--line); }
   .sg-faults { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
   .sg-faults button { padding: 8px; line-height: 1.25; }
   .sg-faq { padding-top: 0; gap: 24px; }
 }
 @media (max-width: 480px) {
+  .sg-role-art { padding: 12px; }
+  .sg-week-card figcaption { padding: 14px; }
+  .sg-week-card figcaption { flex-wrap: wrap; gap: 8px 12px; }
+  .sg-week-days { padding: 0 8px 12px; gap: 2px; }
+  .sg-week-posts li { grid-template-columns: 62px minmax(0, 1fr); gap: 10px; padding: 13px 14px; }
   .sg-ask { flex-direction: column; }
   .sg-ask input { min-height: 48px; text-align: center; }
   .sg-form { padding: 20px; }

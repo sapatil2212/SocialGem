@@ -56,7 +56,7 @@ describe.skipIf(!local)("billing (local MySQL)", async () => {
     const post = await db.post.create({ data: { workspaceId: a.ws, createdById: a.user.id, requestKey: "k1", caption: "hi" } });
     await db.postTarget.create({ data: { workspaceId: a.ws, postId: post.id, platform: "FACEBOOK", socialAccountId: account.id, options: {}, status: "PUBLISHED", scheduledAt: new Date(), publishedAt: new Date() } });
     const body = await (await get(overviewRoute.GET)).json();
-    expect(body).toMatchObject({ owner: true, checkout: false, plan: { key: "trial", state: "trial", status: "TRIALING", limits: { channels: 3, aiPosts: 3, ownPosts: 30 } }, usage: { posts: 1, channels: 1, workspaces: 1, aiPostsAllowed: 3 }, payments: [] });
+    expect(body).toMatchObject({ owner: true, checkout: false, plan: { key: "trial", state: "trial", status: "TRIALING", limits: { channels: 3, aiPosts: 3, ownPosts: 0 } }, usage: { posts: 1, channels: 1, workspaces: 1, aiPostsAllowed: 3 }, payments: [] });
     expect(new Date(body.plan.periodEnd).getTime() - new Date(body.plan.periodStart).getTime()).toBe(7 * 864e5);
     expect(body.plans.map((p: { key: string }) => p.key)).toEqual(["starter", "growth", "pro"]);
   });
