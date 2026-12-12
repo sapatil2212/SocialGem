@@ -34,7 +34,6 @@ export const CAPABILITIES = [
   { platform: "Instagram", stage: "Launch", text: false, photo: true, video: true, limit: 2200 },
   { platform: "X", stage: "Testing", text: true, photo: true, video: true, limit: 280 },
   { platform: "LinkedIn", stage: "Later", text: true, photo: true, video: true, limit: 3000 },
-  { platform: "Threads", stage: "Later", text: true, photo: true, video: true, limit: 500 },
   { platform: "YouTube", stage: "Launch", text: false, photo: false, video: true, limit: 5000 },
   { platform: "TikTok", stage: "Launch", text: false, photo: true, video: true, limit: 150 },
   { platform: "Pinterest", stage: "Later", text: false, photo: true, video: true, limit: 500 },
@@ -45,5 +44,5 @@ export const FAQ = [
   ["Which kind of Instagram account do I need?", "A Business or Creator account. You can switch inside the Instagram app."],
   ["Can I post Instagram carousels?", "Not yet. One photo to the feed, or one video as a Reel. You will see this before you schedule, not after."],
   ["Is X available?", "Not yet. X, LinkedIn, Threads and Pinterest come once each customer can connect their own account safely."],
-  ["What will it cost?", "After a free 7-day trial with 3 posts, Starter is ₹1,499 a month for 30 AI posts and 3 social profiles on Facebook, Instagram and YouTube. Growth is ₹2,499 for 60 posts, and Pro is ₹3,499 for 90. Prices exclude 18% GST. Change or cancel any time."],
+  ["What will it cost?", "After a free 7-day trial with 3 posts, Starter is ₹1,499 a month for 30 AI posts and 3 social profiles on Facebook, Instagram and YouTube. Growth is ₹2,499 for 60 posts, and Pro is ₹3,499 for 90. Prices include GST. Change or cancel any time."],
 ];

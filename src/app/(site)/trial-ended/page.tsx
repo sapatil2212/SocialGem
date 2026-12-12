@@ -21,7 +21,7 @@ export default async function TrialEnded() {
           <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-destructive/10 text-destructive"><CircleAlert aria-hidden className="size-7" /></span>
           <h1 className="mx-auto mt-5 !text-[clamp(1.8rem,3.5vw,2.6rem)]">Your free trial has ended</h1>
           <p className="mx-auto mt-4 max-w-xl text-muted-ink">
-            Thanks for trying SocialGem. Your posts, channels and media are safe. Choose a plan and pay to sign in again and keep scheduling. Prices exclude 18% GST.
+            Thanks for trying SocialGem. Your posts, channels and media are safe. Choose a plan and pay to sign in again and keep scheduling. Prices include GST.
           </p>
           {user?.email && <p className="mt-3 text-sm text-muted-ink">Signed in as <b className="text-foreground">{user.email}</b> · <SignOutButton /></p>}
         </div>
@@ -36,7 +36,7 @@ export default async function TrialEnded() {
                 <h2 className="!text-[1.2rem]">{plan.name}</h2>
                 <p className="mt-1 min-h-10 text-sm text-muted-ink">{plan.text}</p>
                 <p className="mt-4 flex items-baseline gap-1.5"><span className="text-3xl font-semibold tracking-tight">{price}</span><span className="text-muted-ink">/ month</span></p>
-                <p className="mt-1 text-sm text-muted-ink">{perPost} · + 18% GST</p>
+                <p className="mt-1 text-sm text-muted-ink">{perPost} · GST included</p>
                 <ul className="mt-5 mb-7 grid gap-2 text-sm">
                   {plan.features.slice(0, 4).map((f) => <li key={f} className="flex gap-2"><Check aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-ink" />{f}</li>)}
                 </ul>

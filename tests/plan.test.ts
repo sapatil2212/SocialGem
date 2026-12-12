@@ -60,12 +60,12 @@ describe.skipIf(!local)("plans and limits (local MySQL)", async () => {
   });
 
   describe("the plans", () => {
-    it("are Starter ₹1,499, Growth ₹2,499 and Pro ₹3,499, before 18% GST", () => {
+    it("are Starter ₹1,499, Growth ₹2,499 and Pro ₹3,499, GST included", () => {
       expect(PLANS.map((p) => [p.key, p.priceMinor, p.annualMinor])).toEqual([["starter", 149900, 1499000], ["growth", 249900, 2499000], ["pro", 349900, 3499000]]);
       expect(PLANS[0].limits).toMatchObject({ channels: 3, aiPosts: 30, videoPosts: 0, aiTokens: 600000, premiumWriting: false });
       expect(PLANS[1].limits).toMatchObject({ channels: 5, aiPosts: 60, videoPosts: 0, aiTokens: 1200000 });
-      expect(PLANS[2].limits).toMatchObject({ channels: 10, aiPosts: 90, videoPosts: 0, aiTokens: 2000000 });
-      expect(priceParts(PLANS[0])).toMatchObject({ price: "₹1,499", perPost: "₹50 per AI post", gstMinor: 26982, totalMinor: 176882 });
+      expect(PLANS[2].limits).toMatchObject({ channels: 7, aiPosts: 90, videoPosts: 0, aiTokens: 2000000 });
+      expect(priceParts(PLANS[0])).toMatchObject({ price: "₹1,499", perPost: "₹50 per AI post", gstMinor: 22866, totalMinor: 149900 });
       expect(priceParts(PLANS[2], "year")).toMatchObject({ price: "₹34,990", monthlyEquivalent: "₹2,916/month" });
       expect(TRIAL_DAYS).toBe(7);
       expect(TRIAL.limits).toMatchObject({ aiPosts: 3, videoPosts: 0, channels: 3 });
@@ -260,8 +260,8 @@ describe.skipIf(!local)("plans and limits (local MySQL)", async () => {
     const add = (w: Who, n: number, status: "ACTIVE" | "DISCONNECTED" = "ACTIVE") =>
       db.socialAccount.create({ data: { workspaceId: w.ws, platform: "FACEBOOK", name: `page ${n}`, claimKey: `fb:${w.ws}:${n}`, status } });
 
-    it("lets each plan have 3, 5 and 10 profiles, however they are added", async () => {
-      for (const [key, limit] of [["starter", 3], ["growth", 5], ["pro", 10]] as const) {
+    it("lets each plan have 3, 5 and 7 profiles, however they are added", async () => {
+      for (const [key, limit] of [["starter", 3], ["growth", 5], ["pro", 7]] as const) {
         const w = await make(`room-${key}`);
         await subscribe(w, key);
         for (let n = 1; n < limit; n++) {

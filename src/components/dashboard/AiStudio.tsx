@@ -116,7 +116,7 @@ export default function AiStudio() {
           ))}
         </div>
         <div className="w-full px-2 text-xs text-muted-ink sm:w-60">
-          <div className="flex justify-between"><span>AI {meter.unit || "budget"} this month</span><span className="tabular-nums">{meter.used} of {meter.limit}</span></div>
+          <div className="flex justify-between"><span>AI use this month</span><span className="tabular-nums">{meter.short}</span></div>
           <div aria-hidden className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-tint-strong"><div className={cn("h-full", used > 90 ? "bg-destructive" : "bg-brand")} style={{ width: `${used}%` }} /></div>
         </div>
       </div>
@@ -320,7 +320,7 @@ function PlanView({ id, version, state, start, busy, setProblem, onBack }: TabPr
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <label className="mr-2 flex min-h-9 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#6d28d9]" checked={allOn} disabled={!open.length} onChange={() => setPicked(allOn ? [] : open.map((i) => i.id))} />{chosen.length ? `${chosen.length} chosen` : "Choose all"}</label>
           <Button variant="outline" disabled={busy || !chosen.length || !state.ready.claude} onClick={() => start({ kind: "write", planId: id, ideaIds: chosen.map((i) => i.id) })}><PenLine /> Write posts</Button>
-          <Button variant="outline" disabled={busy || !imageable.length || imageable.length > 20 || !state.ready.gemini} onClick={async () => { const n = imageable.length; if (await askConfirm({ title: `Make ${n} ${n === 1 ? "image" : "images"}?`, body: state.budget.shared ? "Each image uses some of your plan's AI tokens." : `This costs about ${usd(n * state.imageUsd)} from your AI budget.`, confirmLabel: "Make images" })) void start({ kind: "images", planId: id, ideaIds: imageable.map((i) => i.id) }); }}><ImagePlus /> Make images{imageable.length && !state.budget.shared ? `, about ${usd(imageable.length * state.imageUsd)}` : ""}</Button>
+          <Button variant="outline" disabled={busy || !imageable.length || imageable.length > 20 || !state.ready.gemini} onClick={async () => { const n = imageable.length; if (await askConfirm({ title: `Make ${n} ${n === 1 ? "image" : "images"}?`, body: state.budget.shared ? "Each image counts toward your plan's AI use this month." : `This costs about ${usd(n * state.imageUsd)} from your AI budget.`, confirmLabel: "Make images" })) void start({ kind: "images", planId: id, ideaIds: imageable.map((i) => i.id) }); }}><ImagePlus /> Make images{imageable.length && !state.budget.shared ? `, about ${usd(imageable.length * state.imageUsd)}` : ""}</Button>
           <Button disabled={busy || working || !chosen.length} onClick={schedule}><Check /> Approve and schedule</Button>
         </div>
         {done && <p role="status" className="mt-3 text-sm font-medium text-success">{done} <Link href="/calendar" className="underline">Open calendar</Link></p>}

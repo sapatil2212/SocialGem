@@ -57,7 +57,7 @@ export default function WelcomeModal() {
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand text-white"><Rocket aria-hidden className="size-5" /></span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">You picked {plan.name}</p>
-                  <p className="text-xs text-muted-ink">{priceParts(plan).price}/month + GST after the trial · {plan.limits.aiPosts} AI posts · {plan.limits.channels} social profiles</p>
+                  <p className="text-xs text-muted-ink">{priceParts(plan).price}/month with GST after the trial · {plan.limits.aiPosts} AI posts · {plan.limits.channels} social profiles</p>
                 </div>
               </div>
               <div>

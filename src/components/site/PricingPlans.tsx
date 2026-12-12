@@ -30,7 +30,7 @@ export default function PricingPlans({ className = "" }: { className?: string })
               <p className="mt-1 min-h-10 text-sm text-muted-ink">{plan.text}</p>
               <p className="mt-6 flex items-baseline gap-1.5"><span className="text-4xl font-semibold tracking-[-0.035em]">{price}</span><span className="text-muted-ink">/ {period}</span></p>
               <p className="mt-1 text-sm text-muted-ink">
-                {period === "year" ? `${monthlyEquivalent} · save ${inr((plan.priceMinor ?? 0) * 12 - (plan.annualMinor ?? 0))}` : perPost} · + 18% GST
+                {period === "year" ? `${monthlyEquivalent} · save ${inr((plan.priceMinor ?? 0) * 12 - (plan.annualMinor ?? 0))}` : perPost} · GST included
               </p>
               <dl className="mt-6 grid grid-cols-2 gap-2 rounded-xl bg-tint/60 p-3 text-center">
                 <div><dd className="text-lg font-semibold">{l.aiPosts}</dd><dt className="text-xs text-muted-ink">AI posts</dt></div>

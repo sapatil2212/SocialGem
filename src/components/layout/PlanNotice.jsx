@@ -10,7 +10,10 @@ import { cn } from "@/lib/utils";
 const DAY = 86_400_000;
 const count = (n) => n.toLocaleString("en-IN");
 
-/** The most pressing thing to say about the plan, or null. Warns at 80% and stops at 100%, as the pricing page says. */
+/**
+ * The most pressing thing to say about the plan, or null. Warns at 80% of the posts and stops at 100%.
+ * The AI allowance behind it is never shown as tokens: it is only mentioned once it is used up.
+ */
 export function planMessage(p, now) {
   if (!p?.enforced) return null;
   const { plan, posts, tokens } = p;
@@ -20,12 +23,11 @@ export function planMessage(p, now) {
   const full = (m) => m.limit !== null && m.used >= m.limit;
   const near = (m) => m.limit !== null && m.used >= m.limit * 0.8;
   if (full(posts)) return { tone: "stop", title: `You have used all ${count(posts.limit)} posts this month`, text: "You can still save drafts. Upgrade to schedule more now." };
-  if (full(tokens)) return { tone: "stop", title: "Your AI tokens for this month are used up", text: "You can still write and schedule your own posts. Upgrade to keep using AI." };
+  if (full(tokens)) return { tone: "stop", title: "You have reached this month's AI limit", text: "You can still write and schedule your own posts. Upgrade to keep using AI." };
 
   const days = Math.ceil((new Date(plan.endsAt).getTime() - now) / DAY);
   if (trial && days <= 3) return { tone: "warn", title: days <= 1 ? "Your free trial ends today" : `Your free trial ends in ${days} days`, text: "Choose a plan to keep scheduling posts and using AI." };
   if (near(posts)) return { tone: "warn", title: `${count(posts.used)} of ${count(posts.limit)} posts used this month`, text: "Upgrade before you run out." };
-  if (near(tokens)) return { tone: "warn", title: `${Math.floor((tokens.used / tokens.limit) * 100)}% of your AI tokens used this month`, text: "Upgrade before you run out." };
   return null;
 }
 

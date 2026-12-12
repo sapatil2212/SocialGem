@@ -53,7 +53,7 @@ export default function LandingPage() {
       <section id="pricing" className="sg-section sg-wrap">
         <header className="sg-head reveal">
           <h2>Start free. <em className="accent gradient-text">Pick a plan later.</em></h2>
-          <p>Try everything for {TRIAL_DAYS} days, no card needed. Prices exclude 18% GST, and you can change or cancel any time.</p>
+          <p>Try everything for {TRIAL_DAYS} days, no card needed. Prices include GST, and you can change or cancel any time.</p>
         </header>
         <PricingPlans />
         <p className="mt-8 text-center text-sm text-muted-ink">

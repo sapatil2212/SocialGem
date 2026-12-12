@@ -292,7 +292,7 @@ export default function OverviewDashboard() {
           <Card title="AI this month" action={<Link href="/studio" className="flex items-center gap-1 text-sm font-semibold text-brand-ink hover:underline">AI studio <ArrowRight aria-hidden className="size-4" /></Link>}>
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-2xl font-semibold tabular-nums">{ai.used}</span>
-              <span className="text-xs text-muted-ink tabular-nums">of {ai.limit} {ai.unit} · {Math.round(aiPct)}% used</span>
+              <span className="text-xs text-muted-ink tabular-nums">{ai.detail}</span>
             </div>
             <div aria-hidden className="mt-2 h-2.5 overflow-hidden rounded-full bg-tint-strong">
               <div className={cn("h-full rounded-full transition-[width] duration-700", aiPct >= 90 ? "bg-destructive" : aiPct >= 70 ? "bg-amber-500" : "bg-brand")} style={{ width: `${Math.max(aiPct, 2)}%` }} />

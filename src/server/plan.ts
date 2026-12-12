@@ -140,7 +140,7 @@ const sumAi = async (where: object) => Number((await prisma.aiUsage.aggregate({ 
  * AI credits this month. On a plan they are shared by all of the account's workspaces;
  * before billing is switched on each workspace has the server's own monthly budget.
  *
- * Customers see the allowance as AI tokens. The spend ceiling (aiUsd) is what is measured, so
+ * The allowance is counted in AI tokens, shown to customers only as a share used. The spend ceiling (aiUsd) is what is measured, so
  * a token is the same share of both: using half the ceiling uses half the tokens.
  */
 export async function aiAllowance(workspaceId: string) {

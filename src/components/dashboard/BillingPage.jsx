@@ -68,8 +68,8 @@ function UpgradeDialog({ plan, onOpenChange }) {
                 {plan.features.map((p) => <li key={p} className="flex items-center gap-2.5 text-sm"><Check aria-hidden className="size-4 shrink-0 text-brand-ink" />{p}</li>)}
               </ul>
               <dl className="grid gap-1.5 rounded-xl border border-hairline p-3.5 text-sm">
-                <div className="flex justify-between"><dt className="text-muted-ink">Plan</dt><dd className="tabular-nums">{money(plan.priceMinor, "INR")}</dd></div>
-                <div className="flex justify-between"><dt className="text-muted-ink">GST (18%)</dt><dd className="tabular-nums">{money(parts.gstMinor, "INR")}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted-ink">Price before GST</dt><dd className="tabular-nums">{money(parts.totalMinor - parts.gstMinor, "INR")}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted-ink">GST (included)</dt><dd className="tabular-nums">{money(parts.gstMinor, "INR")}</dd></div>
                 <div className="flex justify-between border-t border-hairline pt-1.5 font-semibold"><dt>You pay each month</dt><dd className="tabular-nums">{money(parts.totalMinor, "INR")}</dd></div>
               </dl>
               <p className="rounded-xl bg-tint/60 p-3.5 text-sm text-muted-ink">
@@ -150,7 +150,7 @@ export default function BillingPage() {
           <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", expired ? "bg-destructive/10 text-destructive" : "bg-brand text-white")}>{expired ? <CircleAlert aria-hidden className="size-5" /> : <Sparkles aria-hidden className="size-5" />}</span>
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{expired ? "Your free trial or plan has ended" : `${daysLeft} ${daysLeft === 1 ? "day" : "days"} left in your free trial`}</p>
-            <p className="text-sm text-muted-ink">{expired ? "Choose a plan to keep scheduling posts and using AI." : `You have ${limits.aiPosts} posts and ${limits.aiTokens.toLocaleString("en-IN")} AI tokens until ${date(plan.periodEnd)}. No card needed.`}</p>
+            <p className="text-sm text-muted-ink">{expired ? "Choose a plan to keep scheduling posts and using AI." : `You have ${limits.aiPosts} posts until ${date(plan.periodEnd)}. No card needed.`}</p>
           </div>
           <button type="button" onClick={() => document.getElementById("plans")?.scrollIntoView({ behavior: "smooth" })} className={btn.primary}><Rocket aria-hidden className="size-4" /> Choose a plan</button>
         </div>
@@ -185,7 +185,6 @@ export default function BillingPage() {
               <Meter label="Social profiles" used={usage?.channels ?? 0} limit={limits?.channels} hint="Across all your workspaces." />
               <Meter label="Scheduled posts this month" used={usage?.posts ?? 0} limit={limits?.ownPosts == null ? undefined : limits.ownPosts + limits.aiPosts} hint={limits?.ownPosts == null ? "Unlimited on your plan." : `${limits.ownPosts + limits.aiPosts} posts a month on your plan.`} />
               <Meter label="AI posts" used={usage?.aiPosts ?? 0} limit={usage?.aiPostsAllowed} hint="Used when you approve or schedule one. Resets on the 1st." />
-              <Meter label="AI tokens" used={usage?.aiTokens ?? 0} limit={limits?.aiTokens} hint="Used by every AI image and caption. Resets on the 1st." />
               {usage?.videosAllowed ? <Meter label="Video posts" used={usage.videos} limit={usage.videosAllowed} hint={usage.premiumAllowed ? `${usage.premium} of ${usage.premiumAllowed} premium videos used.` : "Standard quality."} /> : null}
               <div className="grid content-start gap-2">
                 <div className="flex items-center justify-between rounded-xl bg-tint/60 px-3.5 py-2.5 text-sm"><span className="flex items-center gap-2"><Send aria-hidden className="size-4 text-brand-ink" /> Posts this month</span><b className="tabular-nums">{usage?.posts ?? 0}</b></div>
@@ -210,7 +209,7 @@ export default function BillingPage() {
       <section id="plans" className="scroll-mt-6">
         <div className="mb-3 flex flex-wrap items-end gap-2">
           <h2 className="!text-lg !font-semibold">Plans</h2>
-          <p className="text-sm text-muted-ink">Prices exclude 18% GST. Change or cancel any time.</p>
+          <p className="text-sm text-muted-ink">Prices include GST. Change or cancel any time.</p>
         </div>
         <div className="grid items-stretch gap-4 lg:grid-cols-3">
           {(data?.plans ?? []).map((p) => {
@@ -229,7 +228,7 @@ export default function BillingPage() {
                   {current && <span className="ml-auto rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold text-white">Current</span>}
                 </div>
                 <p className="mt-4 flex items-baseline gap-1.5"><span className="text-3xl font-semibold tracking-tight">{price}</span><span className="text-sm text-muted-ink">/ month</span></p>
-                <p className="text-xs text-muted-ink">{perPost} · + 18% GST</p>
+                <p className="text-xs text-muted-ink">{perPost} · GST included</p>
                 <dl className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-tint/60 p-2.5 text-center">
                   <div><dd className="font-semibold">{p.limits.aiPosts}</dd><dt className="text-[11px] text-muted-ink">AI posts</dt></div>
                   <div><dd className="font-semibold">{p.limits.channels}</dd><dt className="text-[11px] text-muted-ink">Profiles</dt></div>

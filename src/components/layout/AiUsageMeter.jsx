@@ -55,7 +55,7 @@ export default function AiUsageMeter({ compact = false }) {
         <span className={cn("block h-full rounded-full transition-[width] duration-700 motion-reduce:transition-none", tone(pct))} style={{ width: `${usage ? Math.max(pct, 2) : 0}%` }} />
       </span>
       <span className="flex justify-between text-[11px] text-muted-ink tabular-nums">
-        <span>{usage ? `${meter.used} of ${meter.limit}${meter.unit && ` ${meter.unit}`}` : "Loading"}</span>
+        <span>{meter.short}</span>
         <span className="group-hover:text-brand-ink">Details</span>
       </span>
     </Popover.Trigger>
@@ -70,7 +70,7 @@ export default function AiUsageMeter({ compact = false }) {
           <p className="mt-0.5 text-xs text-muted-ink">{usage?.shared ? "Shared by all your workspaces." : "For this workspace."} Resets on {resets}.</p>
           <div className="mt-3 flex items-end justify-between">
             <span className="text-2xl font-semibold tabular-nums">{meter.used}</span>
-            <span className="text-xs text-muted-ink tabular-nums">of {meter.limit} {meter.unit} · {meter.left} left</span>
+            <span className="text-xs text-muted-ink tabular-nums">{meter.detail}</span>
           </div>
           <div aria-hidden className="mt-2 h-2.5 overflow-hidden rounded-full bg-tint-strong">
             <div className={cn("h-full rounded-full transition-[width] duration-700", tone(pct))} style={{ width: `${Math.max(pct, 2)}%` }} />

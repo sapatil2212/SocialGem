@@ -1,5 +1,5 @@
 // The plans, shared by the public pricing page, the in-app billing page and the server
-// (src/server/plan.ts), which applies the limits. Prices exclude 18% GST, which is added at checkout.
+// (src/server/plan.ts), which applies the limits. Prices include 18% GST: the price shown is what the customer pays.
 
 export type PlanKey = "trial" | "starter" | "growth" | "pro";
 export type Network = "facebook" | "instagram" | "youtube";
@@ -24,16 +24,16 @@ export type Limits = {
   premiumWriting: boolean;
   /** A ceiling on AI spend a month, in US dollars, set at the plan's worst case. Never shown as a selling point. */
   aiUsd: number;
-  /** AI tokens a month. Each image and caption uses some; shown to customers instead of a count of images left. */
+  /** AI tokens a month. Each image and caption uses some. A ceiling on AI use, not listed with the plans. */
   aiTokens: number;
   members: number;
 };
 export type Plan = {
   key: PlanKey;
   name: string;
-  /** Monthly price before GST, in paise. */
+  /** Monthly price with GST included, in paise. */
   priceMinor: number | null;
-  /** Yearly price before GST (two months free), in paise. */
+  /** Yearly price with GST included (two months free), in paise. */
   annualMinor: number | null;
   text: string;
   popular?: boolean;
@@ -55,7 +55,7 @@ export const PLANS: Plan[] = [
     text: "For one business or a personal brand.",
     support: "Email",
     limits: { channels: 3, networks: STARTER_NETWORKS, aiPosts: 30, videoPosts: 0, premiumVideos: 0, ownPosts: 0, premiumWriting: false, aiUsd: 1.5, aiTokens: 600_000, members: 1 },
-    features: ["30 posts a month, with AI images", "600,000 AI tokens a month", "3 social profiles: Facebook, Instagram and YouTube", "AI captions and hashtags", "Approval before posting", "Content calendar", "Email support"],
+    features: ["30 posts a month, with AI images", "3 social profiles: Facebook, Instagram and YouTube", "AI captions and hashtags", "Approval before posting", "Content calendar", "Email support"],
   },
   {
     key: "growth",
@@ -67,7 +67,7 @@ export const PLANS: Plan[] = [
     text: "For growing businesses that post every week.",
     support: "WhatsApp",
     limits: { channels: 5, networks: null, aiPosts: 60, videoPosts: 0, premiumVideos: 0, ownPosts: 0, premiumWriting: true, aiUsd: 3, aiTokens: 1_200_000, members: 1 },
-    features: ["60 posts a month, with AI images", "1,200,000 AI tokens a month", "5 social profiles, on any available network", "AI captions and hashtags", "Premium writing with Claude", "Approval before posting", "Content calendar", "WhatsApp support"],
+    features: ["60 posts a month, with AI images", "5 social profiles, on any available network", "AI captions and hashtags", "Premium writing with Claude", "Approval before posting", "Content calendar", "WhatsApp support"],
   },
   {
     key: "pro",
@@ -77,8 +77,8 @@ export const PLANS: Plan[] = [
     badge: "Best value",
     text: "For brands and agencies that post every day.",
     support: "Priority WhatsApp",
-    limits: { channels: 10, networks: null, aiPosts: 90, videoPosts: 0, premiumVideos: 0, ownPosts: 0, premiumWriting: true, aiUsd: 5, aiTokens: 2_000_000, members: 3 },
-    features: ["90 posts a month, with AI images", "2,000,000 AI tokens a month", "10 social profiles, on any available network", "AI captions and hashtags", "Premium writing with Claude", "Approval before posting", "Content calendar", "Priority WhatsApp support"],
+    limits: { channels: 7, networks: null, aiPosts: 90, videoPosts: 0, premiumVideos: 0, ownPosts: 0, premiumWriting: true, aiUsd: 5, aiTokens: 2_000_000, members: 3 },
+    features: ["90 posts a month, with AI images", "7 social profiles, on any available network", "AI captions and hashtags", "Premium writing with Claude", "Approval before posting", "Content calendar", "Priority WhatsApp support"],
   },
 ];
 
@@ -88,10 +88,10 @@ export const TRIAL: Plan = {
   name: "Free trial",
   priceMinor: 0,
   annualMinor: 0,
-  text: `${TRIAL_DAYS} days free with 3 posts and 50,000 AI tokens. No card needed.`,
+  text: `${TRIAL_DAYS} days free with 3 posts. No card needed.`,
   support: "Email",
   limits: { channels: 3, networks: STARTER_NETWORKS, aiPosts: 3, videoPosts: 0, premiumVideos: 0, ownPosts: 0, premiumWriting: false, aiUsd: 0.5, aiTokens: 50_000, members: 1 },
-  features: [`${TRIAL_DAYS} days free`, "3 posts", "50,000 AI tokens", "3 social profiles: Facebook, Instagram and YouTube", "No card needed"],
+  features: [`${TRIAL_DAYS} days free`, "3 posts", "3 social profiles: Facebook, Instagram and YouTube", "No card needed"],
 };
 
 /** There are no add-ons: a customer at a limit moves up to the next plan. */
@@ -102,16 +102,16 @@ export const planNamed = (key: string | null | undefined): Plan | null => (key =
 
 export const inr = (minor: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(minor / 100);
 
-/** "₹1,199", the price per AI post, the GST added on top and the total paid. */
+/** "₹1,499", the price per AI post, the GST already inside that price, and the total paid (the price itself). */
 export function priceParts(plan: Plan, period: "month" | "year" = "month") {
   const base = (period === "year" ? plan.annualMinor : plan.priceMinor) ?? 0;
   if (!base) return { price: "Free", perPost: "", gstMinor: 0, totalMinor: 0, monthlyEquivalent: "" };
-  const gstMinor = Math.round(base * GST_RATE);
+  const gstMinor = Math.round((base * GST_RATE) / (1 + GST_RATE));
   return {
     price: inr(base),
     perPost: plan.priceMinor && plan.limits.aiPosts ? `${inr(Math.round(plan.priceMinor / plan.limits.aiPosts))} per AI post` : "",
     gstMinor,
-    totalMinor: base + gstMinor,
+    totalMinor: base,
     monthlyEquivalent: period === "year" ? `${inr(Math.round(base / 12))}/month` : "",
   };
 }
